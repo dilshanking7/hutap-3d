@@ -231,6 +231,13 @@ function desired(cx, cz) {
   if (d <= 1) return 3;
   return 1;
 }
+function surfaceY(x, z) {
+  for (let y = MAXY; y >= MINY; y--) {
+    const t = blockAt(x, y, z);
+    if (t && t !== 10 && t !== 7) return y + 1;
+  }
+  return 2;
+}
 function markChunk(cx, cz) {
   const lod = desired(cx, cz);
   if (lod) pending.unshift({ cx, cz, lod });
@@ -297,7 +304,7 @@ function drawHotbar() {
   hand.material.emissive.setHex(0x2a2a2a);
 }
 drawHotbar();
-const player = { x: 0, y: heightAt(0, 2) + 2, z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
+const player = { x: 0, y: surfaceY(0, 2), z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0, grounded = true, needPick = true;
 let movingNow = false, walkT = 0;
@@ -319,7 +326,7 @@ function pick() {
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = ray.intersectObjects(pickables, false);
   for (const h of hits) {
-    if (h.distance > 6) break;
+    if (h.distance > 8) break;
     const k = h.object.userData.keys && h.object.userData.keys[h.instanceId];
     if (!k) continue;
     const [x, y, z] = k.split('|').map(Number);
@@ -493,5 +500,5 @@ window.BW = {
   scene, camera, edits, player, get chunks() { return chunks.size; },
   get view() { return player.view; }, get target() { return target; },
   get selected() { return HOT[selected]; }, blockAt, setBlock,
-  teleport(x, z) { player.x = x; player.z = z; player.y = heightAt(x, z) + 2; player.vy = 0; }
+  teleport(x, z) { player.x = x; player.z = z; player.y = surfaceY(x, z); player.vy = 0; }
 };
