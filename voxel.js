@@ -343,26 +343,46 @@ function edit(k, t, fx) {
   if (fx) { burst(x, y, z, t); blip(t === 0 ? 170 : 420, 0.08); }
   needPick = true;
 }
-let downX = 0, downY = 0, downBtn = 0, moved = false;
-canvas.addEventListener('pointerdown', e => {
-  dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY;
-  downBtn = e.button; moved = false;
-});
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-window.addEventListener('pointerup', () => {
-  if (!dragging) return;
-  dragging = false;
-  if (moved) return;
+function doAction(button) {
   target = pick();
   if (!target) return;
-  if (downBtn === 0) edit(target.k, 0, true);
-  if (downBtn === 2) {
+  if (button === 0) edit(target.k, 0, true);
+  if (button === 2) {
     const nx = target.x, ny = target.y + 1, nz = target.z;
     if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected], true);
   }
+}
+let locked = false;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  e.preventDefault();
+  if (!locked) { canvas.requestPointerLock(); return; }
+  doAction(e.button);
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  dragging = false;
+  needPick = true;
+});
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.003;
+  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.003));
+  needPick = true;
+});
+let downX = 0, downY = 0, moved = false;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || locked) return;
+  dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; moved = false;
+});
+window.addEventListener('pointerup', e => {
+  if (!dragging) return;
+  dragging = false;
+  if (moved) return;
+  doAction(e.button || 0);
 });
 window.addEventListener('pointermove', e => {
-  if (!dragging) return;
+  if (!dragging || locked) return;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true;
   player.yaw -= (e.clientX - lastX) * 0.004;
   player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - lastY) * 0.004));
@@ -507,7 +527,7 @@ addEventListener('resize', () => {
 });
 window.BW = {
   scene, camera, edits, player, get chunks() { return chunks.size; },
-  get view() { return player.view; }, get target() { return target; },
+  get view() { return player.view; }, get target() { return target; }, get locked() { return locked; },
   get selected() { return HOT[selected]; }, blockAt, setBlock,
   teleport(x, z) { player.x = x; player.z = z; player.y = surfaceY(x, z); player.vy = 0; }
 };
