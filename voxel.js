@@ -304,7 +304,7 @@ function drawHotbar() {
   hand.material.emissive.setHex(0x2a2a2a);
 }
 drawHotbar();
-const player = { x: 0, y: surfaceY(0, 2), z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
+const player = { x: 8, y: surfaceY(8, 8), z: 8, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0, grounded = true, needPick = true;
 let movingNow = false, walkT = 0;
