@@ -343,20 +343,27 @@ function edit(k, t, fx) {
   if (fx) { burst(x, y, z, t); blip(t === 0 ? 170 : 420, 0.08); }
   needPick = true;
 }
+let downX = 0, downY = 0, downBtn = 0, moved = false;
 canvas.addEventListener('pointerdown', e => {
-  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY;
+  downBtn = e.button; moved = false;
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging = false;
+  if (moved) return;
   target = pick();
   if (!target) return;
-  if (e.button === 0) edit(target.k, 0, true);
-  if (e.button === 2) {
-    const nx = target.x, ny = target.y + (e.shiftKey ? 1 : 0), nz = target.z + 1;
+  if (downBtn === 0) edit(target.k, 0, true);
+  if (downBtn === 2) {
+    const nx = target.x, ny = target.y + 1, nz = target.z;
     if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected], true);
   }
 });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-window.addEventListener('pointerup', () => { dragging = false; });
 window.addEventListener('pointermove', e => {
   if (!dragging) return;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true;
   player.yaw -= (e.clientX - lastX) * 0.004;
   player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - lastY) * 0.004));
   lastX = e.clientX; lastY = e.clientY; needPick = true;
