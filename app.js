@@ -6,13 +6,13 @@ const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 } catch (err) {
   document.getElementById('fallback').hidden = false;
   throw err;
 }
 const small = Math.min(innerWidth, innerHeight) < 700;
-renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.0 : 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 0.9 : 1.1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -609,7 +609,7 @@ function updateCamera() {
 
 /* ---------- loop ---------- */
 let last = performance.now();
-let dynRatio = Math.min(devicePixelRatio, small ? 1.0 : 1.25);
+let dynRatio = Math.min(devicePixelRatio, small ? 0.9 : 1.1);
 let fpsAcc = 0, fpsCount = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -625,8 +625,8 @@ function frame(now) {
   fpsAcc += dt; fpsCount++;
   if (fpsCount >= 45) {
     const avg = fpsAcc / fpsCount;
-    if (avg > 0.028 && dynRatio > 0.65) { dynRatio = Math.max(0.65, dynRatio - 0.15); renderer.setPixelRatio(dynRatio); }
-    else if (avg < 0.019 && dynRatio < Math.min(devicePixelRatio, small ? 1.0 : 1.25)) { dynRatio += 0.1; renderer.setPixelRatio(dynRatio); }
+    if (avg > 0.028 && dynRatio > 0.5) { dynRatio = Math.max(0.5, dynRatio - 0.12); renderer.setPixelRatio(dynRatio); }
+    else if (avg < 0.019 && dynRatio < Math.min(devicePixelRatio, small ? 0.9 : 1.1)) { dynRatio += 0.1; renderer.setPixelRatio(dynRatio); }
     fpsAcc = 0; fpsCount = 0;
   }
   movePlayer(dt);
