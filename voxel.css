@@ -1,0 +1,7 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8ec5e8; color: #fff; font: 12px ui-sans-serif, system-ui, sans-serif; }
+#c { display: block; width: 100vw; height: 100vh; touch-action: none; }
+#hotbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: rgba(0,0,0,.45); border-radius: 8px; }
+.slot { width: 34px; height: 34px; border: 2px solid rgba(255,255,255,.25); border-radius: 5px; display: grid; place-items: center; font-size: 10px; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px #000; }
+.slot.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+#hint { position: fixed; left: 10px; top: 10px; padding: 6px 9px; background: rgba(0,0,0,.4); border-radius: 7px; color: rgba(255,255,255,.8); }
+@media (max-width: 600px) { .slot { width: 28px; height: 28px; font-size: 9px; } #hint { font-size: 10px; } }
