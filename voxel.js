@@ -266,12 +266,12 @@ const handGroup = new THREE.Group();
 camera.add(handGroup);
 const hand = new THREE.Mesh(boxGeo, materials[HOT[0]].clone());
 hand.scale.setScalar(0.45);
-hand.position.set(0.58, -0.62, -0.85);
+hand.position.set(0.42, -0.38, -0.9);
 hand.rotation.set(0.3, 0.4, 0.12);
 handGroup.add(hand);
 const arm = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8a07a }));
 arm.scale.set(0.22, 0.45, 0.22);
-arm.position.set(0.32, -0.95, -0.5);
+arm.position.set(0.2, -0.62, -0.6);
 arm.rotation.z = 0.25;
 handGroup.add(arm);
 const handEdge = new THREE.LineSegments(
