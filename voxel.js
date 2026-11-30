@@ -195,7 +195,7 @@ function drawHotbar() {
 drawHotbar();
 
 /* player + input */
-const player = { x: 0, y: 6, z: 8, vy: 0, yaw: 0, pitch: -0.12, view: 'first' };
+const player = { x: 0, y: 6, z: 8, vy: 0, yaw: 0, pitch: -0.45, view: 'first' };
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0, grounded = false, needPick = true;
 const ray = new THREE.Raycaster();
@@ -337,7 +337,7 @@ function frame(now) {
   acc += dt; frames++;
   if (frames >= 45) {
     const avg = acc / frames;
-    if (avg > 0.028 && ratio > 0.55) { ratio = Math.max(0.55, ratio - 0.12); renderer.setPixelRatio(ratio); }
+    if (avg > 0.028 && ratio > 0.45) { ratio = Math.max(0.45, ratio - 0.12); renderer.setPixelRatio(ratio); }
     acc = 0; frames = 0;
   }
   renderer.render(scene, camera);
