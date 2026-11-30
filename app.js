@@ -141,25 +141,42 @@ box(13, 0.6, 34, -18, 0.9, 151, solid(0x9b9585));
 /* ---------- houses ---------- */
 const collisions = [];
 function addHouse(x, z, w, d, h, mi, roof, gated) {
+  const wall = wallMats[mi % wallMats.length];
+  const t = 0.5, doorW = 3.0, doorH = 2.8;
   box(w, 0.35, d, x, 0.175, z, solid(0xb7a98f));
-  box(w, h, d, x, h / 2 + 0.35, z, wallMats[mi % wallMats.length]);
+  box(w, h, t, x, h / 2 + 0.35, z - d / 2 + t / 2, wall);
+  box(t, h, d, x - w / 2 + t / 2, h / 2 + 0.35, z, wall);
+  box(t, h, d, x + w / 2 - t / 2, h / 2 + 0.35, z, wall);
+  const seg = (w - doorW) / 2;
+  box(seg, h, t, x - (doorW / 2 + seg / 2), h / 2 + 0.35, z + d / 2 - t / 2, wall);
+  box(seg, h, t, x + (doorW / 2 + seg / 2), h / 2 + 0.35, z + d / 2 - t / 2, wall);
+  if (h > doorH) box(doorW, h - doorH, t, x, doorH + 0.35 + (h - doorH) / 2, z + d / 2 - t / 2, wall);
   if (roof === 'tin') {
     const r = box(w + 0.9, 0.16, d + 0.9, x, h + 0.46, z, solid(0x7c8388, 0.7));
     r.rotation.z = 0.05;
   } else {
     box(w + 0.7, 0.28, d + 0.7, x, h + 0.49, z, solid(0xd8d1c1));
   }
-  box(1.35, 2.2, 0.16, x, 1.45, z + d / 2 + 0.03, solid(0x6b4a35));
-  [-1, 1].forEach(s => box(1.05, 1.05, 0.12, x + s * w * 0.29, 2.7, z + d / 2 + 0.04, solid(0x5c7f90, 0.25)));
+  box(0.16, doorH, 0.16, x - doorW / 2, doorH / 2 + 0.35, z + d / 2 + 0.05, solid(0x6b4a35));
+  box(0.16, doorH, 0.16, x + doorW / 2, doorH / 2 + 0.35, z + d / 2 + 0.05, solid(0x6b4a35));
+  [-1, 1].forEach(s => {
+    box(0.12, 1.1, 1.2, x + s * (w / 2 + 0.03), 2.8, z - d * 0.22, solid(0x5c7f90, 0.25));
+    box(0.12, 1.1, 1.2, x + s * (w / 2 + 0.03), 2.8, z + d * 0.22, solid(0x5c7f90, 0.25));
+  });
   if (gated) {
-    const bx = w / 2 + 2.2, bz = d / 2 + 2.2, m = solid(0xd6ccb6);
-    box(w + 4.4, 1.5, 0.5, x, 0.75, z - bz, m);
-    box(0.5, 1.5, d + 4.4, x - bx, 0.75, z, m);
-    box(0.5, 1.5, d + 4.4, x + bx, 0.75, z, m);
-    box((w + 4.4) / 2 - 1.5, 1.5, 0.5, x - (bx / 2 + 1.3), 0.75, z + bz, m);
-    box((w + 4.4) / 2 - 1.5, 1.5, 0.5, x + (bx / 2 + 1.3), 0.75, z + bz, m);
+    const bx = w / 2 + 3.5, bz = d / 2 + 3.5, m = solid(0xd6ccb6);
+    box(w + 7, 1.5, 0.5, x, 0.75, z - bz, m);
+    box(0.5, 1.5, d + 7, x - bx, 0.75, z, m);
+    box(0.5, 1.5, d + 7, x + bx, 0.75, z, m);
+    box((w + 7) / 2 - 2, 1.5, 0.5, x - (bx / 2 + 1.6), 0.75, z + bz, m);
+    box((w + 7) / 2 - 2, 1.5, 0.5, x + (bx / 2 + 1.6), 0.75, z + bz, m);
   }
-  collisions.push({ minX: x - w / 2 - 0.5, maxX: x + w / 2 + 0.5, minZ: z - d / 2 - 0.5, maxZ: z + d / 2 + 0.5 });
+  const hh = h + 0.6;
+  collisions.push({ minX: x - w / 2 - 0.2, maxX: x + w / 2 + 0.2, minZ: z - d / 2 - 0.2, maxZ: z - d / 2 + t + 0.2, h: hh });
+  collisions.push({ minX: x - w / 2 - 0.2, maxX: x - w / 2 + t + 0.2, minZ: z - d / 2, maxZ: z + d / 2, h: hh });
+  collisions.push({ minX: x + w / 2 - t - 0.2, maxX: x + w / 2 + 0.2, minZ: z - d / 2, maxZ: z + d / 2, h: hh });
+  collisions.push({ minX: x - w / 2 - 0.2, maxX: x - doorW / 2 + 0.2, minZ: z + d / 2 - t - 0.2, maxZ: z + d / 2 + 0.2, h: hh });
+  collisions.push({ minX: x + doorW / 2 - 0.2, maxX: x + w / 2 + 0.2, minZ: z + d / 2 - t - 0.2, maxZ: z + d / 2 + 0.2, h: hh });
 }
 
 let seed = 20261130;
@@ -171,13 +188,13 @@ for (let i = 0; i < 46; i++) {
   if (Math.hypot(x + 42, z + 36) < 34) continue;
   if (Math.hypot(x + 152, z + 118) < 42) continue;
   if (z > -62 && z < -48 && x < -40 && x > -165) continue;
-  addHouse(x, z, 7 + rnd() * 7, 6 + rnd() * 6, 3.2 + rnd() * 3.6,
+  addHouse(x, z, 10 + rnd() * 8, 9 + rnd() * 6, 4.2 + rnd() * 4,
     Math.floor(rnd() * wallMats.length), rnd() > 0.5 ? 'tin' : 'flat', rnd() > 0.55);
 }
 for (let i = 0; i < 12; i++) {
   const x = -75 + rnd() * 155;
   const z = 45 + rnd() * 85;
-  addHouse(x, z, 7 + rnd() * 6, 6 + rnd() * 5, 3 + rnd() * 3,
+  addHouse(x, z, 10 + rnd() * 7, 9 + rnd() * 5, 4 + rnd() * 3.5,
     Math.floor(rnd() * wallMats.length), rnd() > 0.6 ? 'tin' : 'flat', false);
 }
 
@@ -214,7 +231,15 @@ wires(poleTops.filter(p => p.z === 14));
 const MO = { x: -42, z: -36 };
 box(42, 0.12, 32, MO.x + 2, 0.08, MO.z + 6, solid(0xcfc7b3), false);
 box(30, 0.5, 22, MO.x, 0.25, MO.z, solid(0xb8ae96));
-box(28, 7, 20, MO.x, 4, MO.z, solid(0xf2efe3));
+box(24, 0.06, 16, MO.x, 0.55, MO.z, solid(0x1f7b5c), false);
+const mw = solid(0xf2efe3), mt = 0.6, mdW = 3.4, mdH = 3.2;
+box(28, 7, mt, MO.x, 4, MO.z - 10 + mt / 2, mw);
+box(mt, 7, 20, MO.x - 14 + mt / 2, 4, MO.z, mw);
+box(mt, 7, 20, MO.x + 14 - mt / 2, 4, MO.z, mw);
+const mseg = (28 - mdW) / 2;
+box(mseg, 7, mt, MO.x - (mdW / 2 + mseg / 2), 4, MO.z + 10 - mt / 2, mw);
+box(mseg, 7, mt, MO.x + (mdW / 2 + mseg / 2), 4, MO.z + 10 - mt / 2, mw);
+box(mdW, 7 - mdH, mt, MO.x, mdH + 0.35 + (7 - mdH) / 2, MO.z + 10 - mt / 2, mw);
 box(28.6, 0.45, 20.6, MO.x, 7.55, MO.z, solid(0x2e8b6b));
 box(29, 0.35, 21, MO.x, 7.95, MO.z, solid(0xe2ddd0));
 const dome = new THREE.Mesh(new THREE.SphereGeometry(4.1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), solid(0x2e8b6b, 0.6));
@@ -227,10 +252,15 @@ spire.position.set(MO.x + 11, 16.2, MO.z - 8); spire.castShadow = true; scene.ad
 box(6, 0.06, 14, MO.x, 0.16, MO.z + 12, solid(0x1f7b5c), false);
 box(0.5, 3.2, 0.5, MO.x - 14, 1.6, MO.z + 14, solid(0xeee7d5));
 box(0.5, 3.2, 0.5, MO.x + 14, 1.6, MO.z + 14, solid(0xeee7d5));
-collisions.push({ minX: MO.x - 15, maxX: MO.x + 15, minZ: MO.z - 11, maxZ: MO.z + 11 });
+collisions.push({ minX: MO.x - 15, maxX: MO.x + 15, minZ: MO.z - 11, maxZ: MO.z - 9.2, h: 8.5 });
+collisions.push({ minX: MO.x - 15, maxX: MO.x - 13.2, minZ: MO.z - 11, maxZ: MO.z + 11, h: 8.5 });
+collisions.push({ minX: MO.x + 13.2, maxX: MO.x + 15, minZ: MO.z - 11, maxZ: MO.z + 11, h: 8.5 });
+collisions.push({ minX: MO.x - 15, maxX: MO.x - mdW / 2, minZ: MO.z + 9.2, maxZ: MO.z + 11, h: 8.5 });
+collisions.push({ minX: MO.x + mdW / 2, maxX: MO.x + 15, minZ: MO.z + 9.2, maxZ: MO.z + 11, h: 8.5 });
 
 /* ---------- Ahsan Home ---------- */
 const AH = { x: -152, z: -118 };
+let gateClosed = true;
 box(50, 0.14, 44, AH.x, 0.07, AH.z, solid(0xc8c5ad), false);
 const fence = solid(0xd9d1bd);
 box(50, 2.2, 0.55, AH.x, 1.1, AH.z - 22, fence);
@@ -241,20 +271,38 @@ box(19, 2.2, 0.55, AH.x + 15.5, 1.1, AH.z + 22, fence);
 [[-26, -23], [26, -23], [-26, 23], [26, 23], [-6, 23], [6, 23]].forEach(([dx, dz]) => {
   box(1.1, 3.2, 1.1, AH.x + dx, 1.6, AH.z + dz, solid(0xe8e0cd));
 });
-// decorative iron gate
+// compound walls with a real gate opening
+collisions.push({ minX: AH.x - 25, maxX: AH.x + 25, minZ: AH.z - 22.4, maxZ: AH.z - 21.4, h: 2.8 });
+collisions.push({ minX: AH.x - 25.4, maxX: AH.x - 24.4, minZ: AH.z - 22, maxZ: AH.z + 22, h: 2.8 });
+collisions.push({ minX: AH.x + 24.4, maxX: AH.x + 25.4, minZ: AH.z - 22, maxZ: AH.z + 22, h: 2.8 });
+collisions.push({ minX: AH.x - 25, maxX: AH.x - 6.2, minZ: AH.z + 21.4, maxZ: AH.z + 22.4, h: 2.8 });
+collisions.push({ minX: AH.x + 6.2, maxX: AH.x + 25, minZ: AH.z + 21.4, maxZ: AH.z + 22.4, h: 2.8 });
+// two swinging iron gate leaves
 const iron = solid(0x1f2428, 0.5, 0.5);
-box(0.7, 4.2, 0.7, AH.x - 6.2, 2.1, AH.z + 22, iron);
-box(0.7, 4.2, 0.7, AH.x + 6.2, 2.1, AH.z + 22, iron);
-for (let i = 0; i < 7; i++) {
-  const gx = AH.x - 5.6 + i * 1.85;
-  box(0.16, 3.6, 0.16, gx, 2.0, AH.z + 22, iron);
-  [1.3, 2.4, 3.2].forEach((gy, k) => box(0.34, 0.34, 0.1, gx, gy, AH.z + 22.1, solid([0xc9563f, 0x4a86b8, 0xe6e0cf][k], 0.4)));
+function gbox(parent, w, h, d, x, y, z, m) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh); return mesh;
 }
-box(12.8, 0.3, 0.3, AH.x, 3.9, AH.z + 22, iron);
-// mint house + rooms
-addHouse(AH.x - 8, AH.z - 8, 17, 13, 5.4, 4, 'flat', false);
-addHouse(AH.x + 10, AH.z - 10, 11, 10, 4.2, 3, 'tin', false);
-addHouse(AH.x + 9, AH.z + 8, 9, 8, 3.4, 6, 'flat', false);
+const hingeL = new THREE.Group(), hingeR = new THREE.Group();
+hingeL.position.set(AH.x - 6.2, 0, AH.z + 22);
+hingeR.position.set(AH.x + 6.2, 0, AH.z + 22);
+scene.add(hingeL); scene.add(hingeR);
+function gateLeaf(parent, dir) {
+  gbox(parent, 0.7, 4.2, 0.7, 0, 2.1, 0, iron);
+  for (let i = 0; i < 4; i++) {
+    const gx = dir * (0.7 + i * 1.5);
+    gbox(parent, 0.16, 3.6, 0.16, gx, 2.0, 0, iron);
+    [1.3, 2.4, 3.2].forEach((gy, k) =>
+      gbox(parent, 0.34, 0.34, 0.1, gx, gy, 0.06, solid([0xc9563f, 0x4a86b8, 0xe6e0cf][k], 0.4)));
+  }
+  gbox(parent, 6.2, 0.3, 0.3, dir * 3.1, 3.9, 0, iron);
+  gbox(parent, 6.2, 0.25, 0.25, dir * 3.1, 0.4, 0, iron);
+}
+gateLeaf(hingeL, 1); gateLeaf(hingeR, -1);
+// bigger mint house + rooms
+addHouse(AH.x - 8, AH.z - 8, 24, 18, 7.2, 4, 'flat', false);
+addHouse(AH.x + 14, AH.z - 11, 14, 12, 5.2, 3, 'tin', false);
+addHouse(AH.x + 10, AH.z + 9, 12, 10, 4.6, 6, 'flat', false);
 // red truck outside
 box(6.4, 2.8, 2.5, AH.x + 9, 2.0, AH.z + 30, solid(0xc0392b, 0.6));
 box(3.0, 2.3, 2.4, AH.x + 3.3, 1.85, AH.z + 30, solid(0xd44a37, 0.6));
@@ -326,9 +374,9 @@ for (const s of [-1, 1]) {
   const pivot = new THREE.Group();
   pivot.position.set(s * 0.3, 1.45, 0);
   body.add(pivot);
-  part(new THREE.CylinderGeometry(0.2, 0.17, 0.95, 10), pants, pivot, 0, -0.5, 0);
-  part(new THREE.CylinderGeometry(0.16, 0.15, 0.85, 10), pants, pivot, 0, -1.4, 0);
-  part(new THREE.BoxGeometry(0.38, 0.2, 0.65), shoe, pivot, 0, -1.9, -0.12);
+  part(new THREE.CylinderGeometry(0.2, 0.17, 0.95, 10), pants, pivot, 0, -0.45, 0);
+  part(new THREE.CylinderGeometry(0.16, 0.15, 0.85, 10), pants, pivot, 0, -0.95, 0);
+  part(new THREE.BoxGeometry(0.38, 0.2, 0.65), shoe, pivot, 0, -1.36, -0.12);
   legs.push(pivot);
 }
 
@@ -356,8 +404,9 @@ ghost.visible = false;
 function blocked(x, z) {
   if (Math.abs(x) > 480 || Math.abs(z) > 480) return true;
   if (z > 143 && z < 161 && !(x > -27 && x < -9)) return true;
+  if (gateClosed && x > AH.x - 6.5 && x < AH.x + 6.5 && z > AH.z + 21.3 && z < AH.z + 22.7) return true;
   for (const c of collisions) {
-    if (x > c.minX - 1.2 && x < c.maxX + 1.2 && z > c.minZ - 1.2 && z < c.maxZ + 1.2) return true;
+    if (x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6) return true;
   }
   return false;
 }
@@ -463,18 +512,30 @@ function updateCamera() {
     return;
   }
   let d = player.dist;
-  for (let i = 1; i <= 8; i++) {
-    const t = i / 8;
-    const px = player.x + Math.sin(camYaw) * Math.cos(camPitch) * d * t;
-    const pz = player.z + Math.cos(camYaw) * Math.cos(camPitch) * d * t;
-    if (blocked(px, pz)) { d = Math.max(3.2, d * t - 0.6); break; }
+  const ux = Math.sin(camYaw) * Math.cos(camPitch);
+  const uz = Math.cos(camYaw) * Math.cos(camPitch);
+  const clear = dist => {
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      if (blocked(player.x + ux * dist * t, player.z + uz * dist * t)) return false;
+    }
+    return true;
+  };
+  while (d > 1.0 && !clear(d)) d -= 0.5;
+  if (!clear(d)) {
+    let roof = 3;
+    for (const c of collisions) {
+      if (player.x > c.minX - 1 && player.x < c.maxX + 1 && player.z > c.minZ - 1 && player.z < c.maxZ + 1) {
+        roof = Math.max(roof, c.h || 3);
+      }
+    }
+    camera.position.set(player.x, player.y + roof + 5, player.z + 0.01);
+    camera.lookAt(player.x, player.y + 2.2, player.z);
+    ghost.visible = true;
+    return;
   }
   const h = player.y + 2.5 + Math.sin(camPitch) * d;
-  camera.position.set(
-    player.x + Math.sin(camYaw) * Math.cos(camPitch) * d,
-    h,
-    player.z + Math.cos(camYaw) * Math.cos(camPitch) * d
-  );
+  camera.position.set(player.x + ux * d, h, player.z + uz * d);
   camera.lookAt(player.x, player.y + 2.2, player.z);
   ghost.visible = d < player.dist - 0.3;
 }
@@ -486,6 +547,10 @@ function frame(now) {
   if (document.hidden) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  const nearGate = Math.hypot(player.x - AH.x, player.z - (AH.z + 22)) < 10;
+  gateClosed = !nearGate;
+  hingeL.rotation.y += ((nearGate ? -Math.PI / 2 : 0) - hingeL.rotation.y) * Math.min(1, dt * 5);
+  hingeR.rotation.y += ((nearGate ? Math.PI / 2 : 0) - hingeR.rotation.y) * Math.min(1, dt * 5);
   movePlayer(dt);
   updateCamera();
   renderer.render(scene, camera);
