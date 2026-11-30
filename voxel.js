@@ -264,7 +264,7 @@ const HOT = [1, 2, 3, 4, 6, 8, 9, 11, 12, 13];
 let selected = 0;
 const handGroup = new THREE.Group();
 camera.add(handGroup);
-const hand = new THREE.Mesh(boxGeo, materials[HOT[0]]);
+const hand = new THREE.Mesh(boxGeo, materials[HOT[0]].clone());
 hand.scale.setScalar(0.45);
 hand.position.set(0.58, -0.62, -0.85);
 hand.rotation.set(0.3, 0.4, 0.12);
@@ -292,7 +292,9 @@ function drawHotbar() {
     d.textContent = String(i + 1);
     hotbar.appendChild(d);
   });
-  hand.material = materials[HOT[selected]];
+  if (hand.material) hand.material.dispose();
+  hand.material = materials[HOT[selected]].clone();
+  hand.material.emissive.setHex(0x2a2a2a);
 }
 drawHotbar();
 const player = { x: 0, y: 14, z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
