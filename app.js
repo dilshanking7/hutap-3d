@@ -376,7 +376,7 @@ for (const s of [-1, 1]) {
   body.add(pivot);
   part(new THREE.CylinderGeometry(0.2, 0.17, 0.95, 10), pants, pivot, 0, -0.45, 0);
   part(new THREE.CylinderGeometry(0.16, 0.15, 0.85, 10), pants, pivot, 0, -0.95, 0);
-  part(new THREE.BoxGeometry(0.38, 0.2, 0.65), shoe, pivot, 0, -1.36, -0.12);
+  part(new THREE.BoxGeometry(0.38, 0.2, 0.65), shoe, pivot, 0, -1.33, -0.12);
   legs.push(pivot);
 }
 
@@ -465,7 +465,7 @@ function animateCharacter(dt, moving) {
   }
   const bob = moving
     ? Math.abs(Math.sin(animT)) * (player.run ? 0.16 : 0.08)
-    : Math.sin(performance.now() * 0.0022) * 0.025;
+    : Math.abs(Math.sin(performance.now() * 0.0022)) * 0.02;
   body.position.y = bob + Math.max(0, player.y) * 0.06;
   character.position.set(player.x, player.y, player.z);
   character.rotation.y = player.yaw;
