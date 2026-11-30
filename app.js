@@ -290,7 +290,7 @@ box(5.5, 0.9, 1.2, AH.x + 22, 0.5, AH.z + 20, solid(0xa8875f));
 });
 tree(AH.x - 30, AH.z - 4, 1.5);
 tree(AH.x - 24, AH.z + 12, 1.1);
-collisions.push({ minX: AH.x - 27, maxX: AH.x + 27, minZ: AH.z - 24, maxZ: AH.z + 24 });
+
 
 /* ---------- maidan ---------- */
 const MD = { x: -238, z: -60 };
@@ -363,8 +363,9 @@ function toggleWalk(on) {
   if (on) {
     mode = 'walk';
     controls.enabled = false;
-    player.x = controls.target.x;
-    player.z = controls.target.z;
+    const spot = findFree(controls.target.x, controls.target.z);
+    player.x = spot.x;
+    player.z = spot.z;
     camera.position.set(player.x, 1.7, player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(player.pitch, player.yaw, 0);
@@ -413,6 +414,16 @@ function blocked(x, z) {
     if (x > c.minX - 1.2 && x < c.maxX + 1.2 && z > c.minZ - 1.2 && z < c.maxZ + 1.2) return true;
   }
   return false;
+}
+function findFree(x, z) {
+  for (let r = 0; r <= 90; r += 2) {
+    for (let a = 0; a < 12; a++) {
+      const th = a * Math.PI / 6;
+      const nx = x + Math.cos(th) * r, nz = z + Math.sin(th) * r;
+      if (!blocked(nx, nz)) return { x: nx, z: nz };
+    }
+  }
+  return { x, z };
 }
 function walk(dt) {
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
