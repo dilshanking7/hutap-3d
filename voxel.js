@@ -211,10 +211,12 @@ function buildChunk(cx, cz, lod) {
         const lo = Math.max(MINY, h - 4), hi = Math.min(MAXY, h + 6);
         for (let y = lo; y <= hi; y++) {
           const t = blockAt(x, y, z);
-          if (!t || t === 10) continue;
-          const exposed = !blockAt(x + 1, y, z) || !blockAt(x - 1, y, z) ||
-                          !blockAt(x, y + 1, z) || !blockAt(x, y - 1, z) ||
-                          !blockAt(x, y, z + 1) || !blockAt(x, y, z - 1);
+          if (!t) continue;
+          if (t === 10 && y !== SEA) continue;
+          const air = v => !v || v === 10 || v === 7;
+          const exposed = air(blockAt(x + 1, y, z)) || air(blockAt(x - 1, y, z)) ||
+                          air(blockAt(x, y + 1, z)) || air(blockAt(x, y - 1, z)) ||
+                          air(blockAt(x, y, z + 1)) || air(blockAt(x, y, z - 1));
           if (exposed) entries.push([x, y, z, t]);
         }
       }
