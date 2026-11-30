@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const canvas = document.getElementById('c');
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,9 +12,9 @@ try {
   throw err;
 }
 const small = Math.min(innerWidth, innerHeight) < 700;
-renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.25 : 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.0 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -28,7 +29,7 @@ camera.position.set(120, 115, 160);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x60704f, 1.7));
 const sun = new THREE.DirectionalLight(0xfff1d4, 2.3);
 sun.position.set(140, 220, 90);
-sun.castShadow = true;
+sun.castShadow = false;
 sun.shadow.mapSize.set(512, 512);
 sun.shadow.camera.left = -320; sun.shadow.camera.right = 320;
 sun.shadow.camera.top = 320; sun.shadow.camera.bottom = -320;
@@ -407,8 +408,14 @@ part(new THREE.SphereGeometry(0.52, 12, 10), ghostMat, ghost, 0, 3.3, 0, false);
   part(new THREE.CylinderGeometry(0.25, 0.21, 2.2, 8), ghostMat, g, 0, -1.1, 0, false);
 });
 ghost.visible = false;
-character.scale.setScalar(0.5);
-ghost.scale.setScalar(0.5);
+character.scale.setScalar(0.45);
+ghost.scale.setScalar(0.45);
+const blob = new THREE.Mesh(
+  new THREE.CircleGeometry(0.85, 18),
+  new THREE.MeshBasicMaterial({ color: 0x1b241d, transparent: true, opacity: 0.28, depthWrite: false })
+);
+blob.rotation.x = -Math.PI / 2;
+scene.add(blob);
 
 /* ---------- collision ---------- */
 function blocked(x, z) {
@@ -421,27 +428,49 @@ function blocked(x, z) {
   return false;
 }
 
-/* ---------- chunked culling ---------- */
+/* ---------- merged static chunks + distance culling ---------- */
 const buckets = new Map();
 for (const obj of [...scene.children]) {
   if (!obj.isMesh || obj === character || obj === ghost) continue;
   if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
   const bb = obj.geometry.boundingBox;
   if (bb.max.x - bb.min.x > 90 || bb.max.z - bb.min.z > 90) continue;
-  const cx = Math.floor(obj.position.x / 70), cz = Math.floor(obj.position.z / 70);
+  const cx = Math.floor(obj.position.x / 60), cz = Math.floor(obj.position.z / 60);
   const key = cx + ':' + cz;
   if (!buckets.has(key)) {
     const g = new THREE.Group();
-    g.userData.center = new THREE.Vector3(cx * 70 + 35, 0, cz * 70 + 35);
+    g.userData.center = new THREE.Vector3(cx * 60 + 30, 0, cz * 60 + 30);
+    g.userData.geos = new Map();
     scene.add(g);
     buckets.set(key, g);
   }
-  buckets.get(key).add(obj);
+  const bucket = buckets.get(key);
+  obj.updateMatrixWorld(true);
+  const geo = obj.geometry.clone();
+  geo.applyMatrix4(obj.matrixWorld);
+  const matId = obj.material.uuid;
+  if (!bucket.userData.geos.has(matId)) bucket.userData.geos.set(matId, { mat: obj.material, list: [] });
+  bucket.userData.geos.get(matId).list.push(geo);
+  scene.remove(obj);
+}
+for (const g of buckets.values()) {
+  for (const { mat, list } of g.userData.geos.values()) {
+    let merged = null;
+    try { merged = mergeGeometries(list, false); } catch (err) { merged = null; }
+    if (merged) {
+      g.add(new THREE.Mesh(merged, mat));
+      list.forEach(geo => geo.dispose());
+    } else {
+      list.forEach(geo => g.add(new THREE.Mesh(geo, mat)));
+    }
+  }
+  delete g.userData.geos;
 }
 function updateCulling(px, pz) {
+  const R2 = 150 * 150;
   for (const g of buckets.values()) {
     const dx = g.userData.center.x - px, dz = g.userData.center.z - pz;
-    g.visible = dx * dx + dz * dz < 260 * 260;
+    g.visible = dx * dx + dz * dz < R2;
   }
 }
 
@@ -580,7 +609,7 @@ function updateCamera() {
 
 /* ---------- loop ---------- */
 let last = performance.now();
-let dynRatio = Math.min(devicePixelRatio, small ? 1.25 : 1.5);
+let dynRatio = Math.min(devicePixelRatio, small ? 1.0 : 1.25);
 let fpsAcc = 0, fpsCount = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -591,12 +620,13 @@ function frame(now) {
   gateClosed = !nearGate;
   hingeL.rotation.y += ((nearGate ? -Math.PI / 2 : 0) - hingeL.rotation.y) * Math.min(1, dt * 5);
   hingeR.rotation.y += ((nearGate ? Math.PI / 2 : 0) - hingeR.rotation.y) * Math.min(1, dt * 5);
+  blob.position.set(player.x, player.y + 0.03, player.z);
   updateCulling(player.x, player.z);
   fpsAcc += dt; fpsCount++;
   if (fpsCount >= 45) {
     const avg = fpsAcc / fpsCount;
-    if (avg > 0.028 && dynRatio > 0.8) { dynRatio = Math.max(0.8, dynRatio - 0.15); renderer.setPixelRatio(dynRatio); }
-    else if (avg < 0.019 && dynRatio < Math.min(devicePixelRatio, small ? 1.25 : 1.5)) { dynRatio += 0.1; renderer.setPixelRatio(dynRatio); }
+    if (avg > 0.028 && dynRatio > 0.65) { dynRatio = Math.max(0.65, dynRatio - 0.15); renderer.setPixelRatio(dynRatio); }
+    else if (avg < 0.019 && dynRatio < Math.min(devicePixelRatio, small ? 1.0 : 1.25)) { dynRatio += 0.1; renderer.setPixelRatio(dynRatio); }
     fpsAcc = 0; fpsCount = 0;
   }
   movePlayer(dt);
