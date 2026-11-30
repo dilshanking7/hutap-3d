@@ -265,20 +265,20 @@ let selected = 0;
 const handGroup = new THREE.Group();
 camera.add(handGroup);
 const hand = new THREE.Mesh(boxGeo, materials[HOT[0]].clone());
-hand.scale.setScalar(0.45);
-hand.position.set(0.42, -0.38, -0.9);
+hand.scale.setScalar(0.3);
+hand.position.set(0.42, -0.42, -1.0);
 hand.rotation.set(0.3, 0.4, 0.12);
 handGroup.add(hand);
 const arm = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8a07a }));
-arm.scale.set(0.22, 0.45, 0.22);
-arm.position.set(0.2, -0.62, -0.6);
+arm.scale.set(0.16, 0.4, 0.16);
+arm.position.set(0.2, -0.68, -0.72);
 arm.rotation.z = 0.25;
 handGroup.add(arm);
 const handEdge = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
   new THREE.LineBasicMaterial({ color: 0x1b1b1b, transparent: true, opacity: 0.5 })
 );
-handEdge.scale.setScalar(0.45);
+handEdge.scale.setScalar(0.3);
 handEdge.position.copy(hand.position);
 handEdge.rotation.copy(hand.rotation);
 handGroup.add(handEdge);
