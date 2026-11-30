@@ -289,36 +289,6 @@ box(0.2, 3, 0.2, MD.x - 24, 1.5, MD.z - 12, solid(0xe4e0d2));
 box(0.2, 3, 0.2, MD.x + 24, 1.5, MD.z - 12, solid(0xe4e0d2));
 box(48, 0.16, 0.16, MD.x, 3, MD.z - 12, solid(0xe4e0d2));
 
-/* ---------- labels ---------- */
-function label(text, x, y, z, color = '#ffffff') {
-  const cnv = document.createElement('canvas');
-  cnv.width = 512; cnv.height = 128;
-  const ctx = cnv.getContext('2d');
-  ctx.fillStyle = 'rgba(8,18,22,.74)';
-  ctx.beginPath();
-  ctx.roundRect(8, 14, 496, 100, 22);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.font = 'bold 42px system-ui, sans-serif';
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, 256, 65, 470);
-  const t = new THREE.CanvasTexture(cnv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-  s.position.set(x, y, z);
-  const w = Math.min(72, text.length * 2.2 + 16);
-  s.scale.set(w, w / 4, 1);
-  scene.add(s);
-  return s;
-}
-label('HUTAP MORE · junction', 0, 18, 0, '#ffe9a8');
-label('SH7 · Hazaribagh Rd', 10, 12, -150, '#d7e8ff');
-label('Khalari Rd', -100, 10, 2, '#d7e8ff');
-label('Madarsa Nooriya', MO.x, 20, MO.z, '#a9f0d2');
-label('Ahsan Home', AH.x, 22, AH.z + 6, '#ffd0b8');
-label('Maidan', MD.x, 14, MD.z, '#d8f5b6');
-label('Poki Nadi', -20, 8, 153, '#bfe8ff');
-
 /* ---------- player character ---------- */
 function part(geo, mat, parent, x, y, z, shadow = true) {
   const m = new THREE.Mesh(geo, mat);
