@@ -114,7 +114,7 @@ function ribbon(points, width, material, y = 0.06) {
     uv.push(0, dist / 12, 1, dist / 12);
     if (i > 0) {
       const a = (i - 1) * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
   }
   const g = new THREE.BufferGeometry();
