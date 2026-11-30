@@ -297,9 +297,9 @@ function drawHotbar() {
   hand.material.emissive.setHex(0x2a2a2a);
 }
 drawHotbar();
-const player = { x: 0, y: 14, z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
+const player = { x: 0, y: heightAt(0, 2) + 2, z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
 const keys = Object.create(null);
-let dragging = false, lastX = 0, lastY = 0, grounded = false, needPick = true;
+let dragging = false, lastX = 0, lastY = 0, grounded = true, needPick = true;
 let movingNow = false, walkT = 0;
 const ray = new THREE.Raycaster();
 let target = null;
@@ -385,11 +385,18 @@ function move(dt) {
   if (dz && !collides(player.x, player.y, player.z + dz * speed)) player.z += dz * speed;
   if (keys.Space && grounded) { player.vy = 8.4; grounded = false; }
   player.vy -= 22 * dt;
-  const ny = player.y + player.vy * dt;
-  if (collides(player.x, ny, player.z)) {
-    if (player.vy < 0) grounded = true;
-    player.vy = 0;
-  } else { player.y = ny; grounded = false; }
+  const moveY = player.vy * dt;
+  const steps = Math.max(1, Math.ceil(Math.abs(moveY) / 0.25));
+  for (let i = 0; i < steps; i++) {
+    const ny = player.y + moveY / steps;
+    if (collides(player.x, ny, player.z)) {
+      if (player.vy < 0) grounded = true;
+      player.vy = 0;
+      break;
+    }
+    player.y = ny;
+    grounded = false;
+  }
 }
 const highlight = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
