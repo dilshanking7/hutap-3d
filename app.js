@@ -65,15 +65,12 @@ function noiseTex(base, speck, size = 128) {
   return t;
 }
 const grassTex = noiseTex('#7d945e', '#c8d69a'); grassTex.repeat.set(70, 70);
-const asphaltTex = noiseTex('#4a4f55', '#8a9096'); asphaltTex.repeat.set(14, 14);
-const concreteTex = noiseTex('#9a9382', '#d6cfbc'); concreteTex.repeat.set(22, 22);
-const dirtTex = noiseTex('#a58b68', '#d8c3a0'); dirtTex.repeat.set(24, 24);
 
 const MAT = {
   grass: new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }),
-  asphalt: new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 1 }),
-  concrete: new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 1 }),
-  dirt: new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1 }),
+  asphalt: new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 1 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x9a9382, roughness: 1 }),
+  dirt: new THREE.MeshStandardMaterial({ color: 0xa58b68, roughness: 1 }),
 };
 const solid = (c, r = 0.9, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const wallMats = [0xf0e2c4, 0xe5d2ae, 0xdcc6a5, 0xe9dfcd, 0xbfd9c6, 0xd8c0a2, 0xf3ecdb].map(c => solid(c));
@@ -366,6 +363,7 @@ function toggleWalk(on) {
     const spot = findFree(controls.target.x, controls.target.z);
     player.x = spot.x;
     player.z = spot.z;
+    player.yaw = Math.PI;
     camera.position.set(player.x, 1.7, player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(player.pitch, player.yaw, 0);
