@@ -11,7 +11,7 @@ try {
   throw err;
 }
 const small = Math.min(innerWidth, innerHeight) < 700;
-renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -29,7 +29,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x60704f, 1.7));
 const sun = new THREE.DirectionalLight(0xfff1d4, 2.3);
 sun.position.set(140, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(512, 512);
 sun.shadow.camera.left = -320; sun.shadow.camera.right = 320;
 sun.shadow.camera.top = 320; sun.shadow.camera.bottom = -320;
 sun.shadow.camera.far = 700;
@@ -61,7 +61,12 @@ const MAT = {
   concrete: new THREE.MeshStandardMaterial({ color: 0x9a9382, roughness: 1 }),
   dirt: new THREE.MeshStandardMaterial({ color: 0xa58b68, roughness: 1 }),
 };
-const solid = (c, r = 0.9, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const solidCache = new Map();
+const solid = (c, r = 0.9, m = 0) => {
+  const key = c + '|' + r + '|' + m;
+  if (!solidCache.has(key)) solidCache.set(key, new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }));
+  return solidCache.get(key);
+};
 const wallMats = [0xf0e2c4, 0xe5d2ae, 0xdcc6a5, 0xe9dfcd, 0xbfd9c6, 0xd8c0a2, 0xf3ecdb].map(c => solid(c));
 
 function box(w, h, d, x, y, z, mat, cast = true) {
@@ -366,8 +371,11 @@ for (const s of [-1, 1]) {
   pivot.position.set(s * 0.72, 2.75, 0);
   body.add(pivot);
   part(new THREE.CylinderGeometry(0.16, 0.14, 0.95, 10), shirt, pivot, 0, -0.48, 0);
-  part(new THREE.CylinderGeometry(0.13, 0.12, 0.85, 10), skin, pivot, 0, -1.35, 0);
-  arms.push(pivot);
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.95;
+  pivot.add(elbow);
+  part(new THREE.CylinderGeometry(0.13, 0.12, 0.85, 10), skin, elbow, 0, -0.42, 0);
+  arms.push({ pivot, elbow });
 }
 const legs = [];
 for (const s of [-1, 1]) {
@@ -399,6 +407,8 @@ part(new THREE.SphereGeometry(0.52, 12, 10), ghostMat, ghost, 0, 3.3, 0, false);
   part(new THREE.CylinderGeometry(0.25, 0.21, 2.2, 8), ghostMat, g, 0, -1.1, 0, false);
 });
 ghost.visible = false;
+character.scale.setScalar(0.5);
+ghost.scale.setScalar(0.5);
 
 /* ---------- collision ---------- */
 function blocked(x, z) {
@@ -406,21 +416,45 @@ function blocked(x, z) {
   if (z > 143 && z < 161 && !(x > -27 && x < -9)) return true;
   if (gateClosed && x > AH.x - 6.5 && x < AH.x + 6.5 && z > AH.z + 21.3 && z < AH.z + 22.7) return true;
   for (const c of collisions) {
-    if (x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6) return true;
+    if (x > c.minX - 0.35 && x < c.maxX + 0.35 && z > c.minZ - 0.35 && z < c.maxZ + 0.35) return true;
   }
   return false;
 }
 
+/* ---------- chunked culling ---------- */
+const buckets = new Map();
+for (const obj of [...scene.children]) {
+  if (!obj.isMesh || obj === character || obj === ghost) continue;
+  if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+  const bb = obj.geometry.boundingBox;
+  if (bb.max.x - bb.min.x > 90 || bb.max.z - bb.min.z > 90) continue;
+  const cx = Math.floor(obj.position.x / 70), cz = Math.floor(obj.position.z / 70);
+  const key = cx + ':' + cz;
+  if (!buckets.has(key)) {
+    const g = new THREE.Group();
+    g.userData.center = new THREE.Vector3(cx * 70 + 35, 0, cz * 70 + 35);
+    scene.add(g);
+    buckets.set(key, g);
+  }
+  buckets.get(key).add(obj);
+}
+function updateCulling(px, pz) {
+  for (const g of buckets.values()) {
+    const dx = g.userData.center.x - px, dz = g.userData.center.z - pz;
+    g.visible = dx * dx + dz * dz < 260 * 260;
+  }
+}
+
 /* ---------- state + input ---------- */
 const player = { x: -18, z: -12, y: 0, vy: 0, yaw: 0, view: 'third', dist: 10, run: false };
-let camYaw = 0, camPitch = 0.25;
+let camYaw = 0, camPitch = 0.35;
 let animT = 0, grounded = true;
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0;
 
 function resetPlayer() {
   player.x = -18; player.z = -12; player.y = 0; player.vy = 0;
-  player.dist = 10; camYaw = 0; camPitch = 0.25; grounded = true;
+  player.dist = 10; camYaw = 0; camPitch = 0.35; grounded = true;
 }
 function setView(v) {
   player.view = v === 'first' ? 'first' : 'third';
@@ -433,7 +467,7 @@ window.addEventListener('pointerup', () => { dragging = false; });
 window.addEventListener('pointermove', e => {
   if (!dragging) return;
   camYaw -= (e.clientX - lastX) * 0.005;
-  camPitch = Math.max(0.06, Math.min(0.9, camPitch - (e.clientY - lastY) * 0.004));
+  camPitch = Math.max(-1.5, Math.min(1.5, camPitch - (e.clientY - lastY) * 0.005));
   lastX = e.clientX; lastY = e.clientY;
 });
 canvas.addEventListener('wheel', e => {
@@ -457,11 +491,15 @@ function animateCharacter(dt, moving) {
   const swing = moving ? Math.sin(animT) * (player.run ? 0.95 : 0.55) : 0;
   legs[0].rotation.x = swing;
   legs[1].rotation.x = -swing;
-  arms[0].rotation.x = -swing * 0.75;
-  arms[1].rotation.x = swing * 0.75;
+  arms[0].pivot.rotation.x = -swing * 0.75;
+  arms[1].pivot.rotation.x = swing * 0.75;
+  const bend = 0.3 + (player.run ? 0.9 : 0.15) + (moving ? Math.abs(swing) * 0.25 : 0);
+  arms[0].elbow.rotation.x = -bend;
+  arms[1].elbow.rotation.x = -bend;
   if (!grounded) {
     legs[0].rotation.x = -0.65; legs[1].rotation.x = 0.35;
-    arms[0].rotation.x = -1.25; arms[1].rotation.x = -1.25;
+    arms[0].pivot.rotation.x = -1.25; arms[1].pivot.rotation.x = -1.25;
+    arms[0].elbow.rotation.x = -0.4; arms[1].elbow.rotation.x = -0.4;
   }
   const bob = moving
     ? Math.abs(Math.sin(animT)) * (player.run ? 0.16 : 0.08)
@@ -501,8 +539,8 @@ function movePlayer(dt) {
 
 function updateCamera() {
   if (player.view === 'first') {
-    const fpPitch = Math.max(-1.2, Math.min(1.2, camPitch - 0.25));
-    camera.position.set(player.x, player.y + 3.05, player.z);
+    const fpPitch = Math.max(-1.5, Math.min(1.5, camPitch - 0.35));
+    camera.position.set(player.x, player.y + 1.55, player.z);
     const dir = new THREE.Vector3(
       -Math.sin(camYaw) * Math.cos(fpPitch),
       Math.sin(fpPitch),
@@ -530,18 +568,20 @@ function updateCamera() {
       }
     }
     camera.position.set(player.x, player.y + roof + 5, player.z + 0.01);
-    camera.lookAt(player.x, player.y + 2.2, player.z);
+    camera.lookAt(player.x, player.y + 1.45, player.z);
     ghost.visible = true;
     return;
   }
-  const h = player.y + 2.5 + Math.sin(camPitch) * d;
+  const h = Math.max(player.y + 1.1, player.y + 1.6 + Math.sin(camPitch) * d);
   camera.position.set(player.x + ux * d, h, player.z + uz * d);
-  camera.lookAt(player.x, player.y + 2.2, player.z);
+  camera.lookAt(player.x, player.y + 1.45, player.z);
   ghost.visible = d < player.dist - 0.3;
 }
 
 /* ---------- loop ---------- */
 let last = performance.now();
+let dynRatio = Math.min(devicePixelRatio, small ? 1.25 : 1.5);
+let fpsAcc = 0, fpsCount = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -551,6 +591,14 @@ function frame(now) {
   gateClosed = !nearGate;
   hingeL.rotation.y += ((nearGate ? -Math.PI / 2 : 0) - hingeL.rotation.y) * Math.min(1, dt * 5);
   hingeR.rotation.y += ((nearGate ? Math.PI / 2 : 0) - hingeR.rotation.y) * Math.min(1, dt * 5);
+  updateCulling(player.x, player.z);
+  fpsAcc += dt; fpsCount++;
+  if (fpsCount >= 45) {
+    const avg = fpsAcc / fpsCount;
+    if (avg > 0.028 && dynRatio > 0.8) { dynRatio = Math.max(0.8, dynRatio - 0.15); renderer.setPixelRatio(dynRatio); }
+    else if (avg < 0.019 && dynRatio < Math.min(devicePixelRatio, small ? 1.25 : 1.5)) { dynRatio += 0.1; renderer.setPixelRatio(dynRatio); }
+    fpsAcc = 0; fpsCount = 0;
+  }
   movePlayer(dt);
   updateCamera();
   renderer.render(scene, camera);
@@ -560,7 +608,7 @@ requestAnimationFrame(frame);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, Math.min(innerWidth, innerHeight) < 700 ? 1.5 : 2));
+  renderer.setPixelRatio(dynRatio);
   renderer.setSize(innerWidth, innerHeight);
 });
 addEventListener('pagehide', () => {
