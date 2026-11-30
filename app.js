@@ -467,7 +467,7 @@ for (const g of buckets.values()) {
   delete g.userData.geos;
 }
 function updateCulling(px, pz) {
-  const R2 = 150 * 150;
+  const R2 = 110 * 110;
   for (const g of buckets.values()) {
     const dx = g.userData.center.x - px, dz = g.userData.center.z - pz;
     g.visible = dx * dx + dz * dz < R2;
