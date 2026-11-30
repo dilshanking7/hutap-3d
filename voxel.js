@@ -78,8 +78,8 @@ function heightAt(x, z) {
   const h = 3 + Math.sin(x * 0.17) * 1.3 + Math.cos(z * 0.14) * 1.1 + Math.sin((x + z) * 0.08) * 1.1;
   return Math.max(2, Math.min(7, Math.round(h)));
 }
-for (let x = -32; x < 32; x++) {
-  for (let z = -32; z < 32; z++) {
+for (let x = -24; x < 24; x++) {
+  for (let z = -24; z < 24; z++) {
     const road = Math.abs(x) <= 2 || Math.abs(z) <= 2;
     const pond = x >= 12 && x <= 20 && z >= 10 && z <= 18;
     const h = road ? 3 : (pond ? 2 : heightAt(x, z));
@@ -110,8 +110,8 @@ function house(x0, z0, w, d, wall, roof) {
 house(-20, -16, 10, 9, 6, 8);
 house(-20, 6, 10, 9, 12, 8);
 house(6, -20, 11, 9, 6, 4);
-house(22, -8, 9, 9, 12, 8);
-house(-10, 22, 10, 8, 6, 8);
+house(14, -8, 9, 9, 12, 8);
+house(-10, 14, 10, 8, 6, 8);
 // little green building + tower
 plot(-16, -4, 9, 8, 4);
 for (let y = 5; y <= 8; y++) for (let x = -16; x <= -8; x++) { setBlock(x, y, -4, 11); setBlock(x, y, 3, 11); }
@@ -184,7 +184,7 @@ drawHotbar();
 /* player + input */
 const player = { x: 0, y: 6, z: 8, vy: 0, yaw: 0, pitch: -0.12, view: 'first' };
 const keys = Object.create(null);
-let dragging = false, lastX = 0, lastY = 0, grounded = false;
+let dragging = false, lastX = 0, lastY = 0, grounded = false, needPick = true;
 const ray = new THREE.Raycaster();
 let target = null;
 
@@ -204,7 +204,7 @@ function pick() {
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = ray.intersectObjects(meshes, false);
   for (const h of hits) {
-    if (h.distance > 6) break;
+    if (h.distance > 5.5) break;
     const k = h.object.userData.keys[h.instanceId];
     if (!k) continue;
     const [x, y, z] = k.split('|').map(Number);
@@ -217,6 +217,7 @@ function edit(k, t) {
   edits[k] = t;
   saveEdits();
   rebuild();
+  needPick = true;
 }
 canvas.addEventListener('pointerdown', e => {
   dragging = true; lastX = e.clientX; lastY = e.clientY;
@@ -240,6 +241,7 @@ window.addEventListener('pointermove', e => {
   player.yaw -= (e.clientX - lastX) * 0.004;
   player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - lastY) * 0.004));
   lastX = e.clientX; lastY = e.clientY;
+  needPick = true;
 });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
@@ -296,8 +298,8 @@ function updateCamera() {
     );
     camera.lookAt(player.x, player.y + 1.3, player.z);
   }
-  target = pick();
-  if (target && target.distance !== 0) {
+  if (needPick) { target = pick(); needPick = false; }
+  if (target) {
     highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
     highlight.visible = true;
   } else highlight.visible = false;
