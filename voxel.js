@@ -9,7 +9,7 @@ try {
   throw err;
 }
 const small = Math.min(innerWidth, innerHeight) < 700;
-let ratio = Math.min(devicePixelRatio, small ? 0.85 : 1.0);
+let ratio = Math.min(devicePixelRatio, small ? 0.75 : 0.9);
 renderer.setPixelRatio(ratio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -66,7 +66,7 @@ const materials = TYPES.map((d, i) => d ? new THREE.MeshLambertMaterial({
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
 /* ---------- infinite deterministic world ---------- */
-const CH = 16, VIEW = 3, SEA = 2, MINY = -64, MAXY = 48;
+const CH = 16, VIEW = 2, SEA = 2, MINY = -64, MAXY = 48;
 const keyOf = (x, y, z) => x + '|' + y + '|' + z;
 const edits = new Map();
 const SAVE_KEY = 'bw2_edits_v1';
@@ -203,7 +203,7 @@ function buildChunk(cx, cz, lod) {
         const t = blockAt(x, h, z);
         if (t) entries.push([x, h, z, t]);
       } else {
-        const lo = Math.max(MINY, h - 7), hi = Math.min(MAXY, h + 8);
+        const lo = Math.max(MINY, h - 4), hi = Math.min(MAXY, h + 6);
         for (let y = lo; y <= hi; y++) {
           const t = blockAt(x, y, z);
           if (!t || t === 10) continue;
@@ -224,7 +224,6 @@ function desired(cx, cz) {
   const d = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
   if (d > VIEW) return 0;
   if (d <= 1) return 3;
-  if (d <= 2) return 2;
   return 1;
 }
 function markChunk(cx, cz) {
@@ -403,7 +402,7 @@ function frame(now) {
   acc += dt; frames++;
   if (frames >= 45) {
     const avg = acc / frames;
-    if (avg > 0.028 && ratio > 0.5) { ratio = Math.max(0.5, ratio - 0.12); renderer.setPixelRatio(ratio); }
+    if (avg > 0.028 && ratio > 0.45) { ratio = Math.max(0.45, ratio - 0.12); renderer.setPixelRatio(ratio); }
     acc = 0; frames = 0;
   }
   renderer.render(scene, camera);
