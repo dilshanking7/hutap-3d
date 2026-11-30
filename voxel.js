@@ -101,8 +101,12 @@ function blockAt(x, y, z) {
   const h = heightAt(x, z);
   if (y > h) {
     if (h < SEA && y <= SEA) return 10;
-    if (hash(x, z) > 0.9975 && y >= h + 1 && y <= h + 3) return 4;
-    if (hash(x + 91, z - 37) > 0.997 && y >= h + 2 && y <= h + 5) return 5;
+    let leafy = false;
+    for (let dx = -1; dx <= 1 && !leafy; dx++) for (let dz = -1; dz <= 1; dz++) {
+      if (hash(x - dx, z - dz) > 0.9985) { leafy = true; break; }
+    }
+    if (leafy && y >= h + 3 && y <= h + 6) return 5;
+    if (hash(x, z) > 0.9985 && y >= h + 1 && y <= h + 4) return 4;
     for (const o of HOMES) {
       if (x >= o.x && x < o.x + o.w && z >= o.z && z < o.z + o.d && y >= h + 1 && y <= h + 4) {
         const edge = x === o.x || x === o.x + o.w - 1 || z === o.z || z === o.z + o.d - 1;
@@ -258,11 +262,26 @@ function updateChunks() {
 /* ---------- player ---------- */
 const HOT = [1, 2, 3, 4, 6, 8, 9, 11, 12, 13];
 let selected = 0;
+const handGroup = new THREE.Group();
+camera.add(handGroup);
 const hand = new THREE.Mesh(boxGeo, materials[HOT[0]]);
-hand.scale.setScalar(0.36);
-hand.position.set(0.62, -0.5, -1.0);
-hand.rotation.set(0.25, 0.5, 0.1);
-camera.add(hand);
+hand.scale.setScalar(0.45);
+hand.position.set(0.58, -0.62, -0.85);
+hand.rotation.set(0.3, 0.4, 0.12);
+handGroup.add(hand);
+const arm = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8a07a }));
+arm.scale.set(0.22, 0.45, 0.22);
+arm.position.set(0.32, -0.95, -0.5);
+arm.rotation.z = 0.25;
+handGroup.add(arm);
+const handEdge = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+  new THREE.LineBasicMaterial({ color: 0x1b1b1b, transparent: true, opacity: 0.5 })
+);
+handEdge.scale.setScalar(0.45);
+handEdge.position.copy(hand.position);
+handEdge.rotation.copy(hand.rotation);
+handGroup.add(handEdge);
 const hotbar = document.getElementById('hotbar');
 function drawHotbar() {
   hotbar.innerHTML = '';
@@ -423,9 +442,9 @@ function updateCamera() {
     );
     camera.lookAt(player.x, player.y + 1.3, player.z);
   }
-  hand.visible = player.view === 'first';
-  hand.position.y = -0.5 + (movingNow ? Math.sin(walkT) * 0.025 : Math.sin(performance.now() * 0.002) * 0.008);
-  hand.rotation.z = 0.1 + (movingNow ? Math.sin(walkT * 0.5) * 0.06 : 0);
+  handGroup.visible = player.view === 'first';
+  handGroup.position.y = (movingNow ? Math.sin(walkT) * 0.025 : Math.sin(performance.now() * 0.002) * 0.008);
+  handGroup.rotation.z = movingNow ? Math.sin(walkT * 0.5) * 0.06 : 0;
   if (needPick) { target = pick(); needPick = false; }
   highlight.visible = !!target && Math.hypot(camera.position.x - target.x - 0.5, camera.position.y - target.y - 0.5, camera.position.z - target.z - 0.5) > 1.4;
   if (target) highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
