@@ -395,6 +395,7 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
   if (e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5));
     if (n >= 1 && n <= HOT.length) { selected = n - 1; drawHotbar(); }
