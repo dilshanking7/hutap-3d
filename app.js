@@ -575,8 +575,11 @@ addEventListener('pagehide', () => {
 });
 
 window.HUTAP = {
-  scene, camera, roads, collisions, character,
+  scene, camera, roads, collisions, character, blocked,
   setView, resetPlayer,
+  teleport(x, z) { player.x = x; player.z = z; player.y = 0; player.vy = 0; grounded = true; },
   get view() { return player.view; },
-  get position() { return { x: player.x, y: player.y, z: player.z }; }
+  get position() { return { x: player.x, y: player.y, z: player.z }; },
+  get gateClosed() { return gateClosed; },
+  get gateAngle() { return hingeL.rotation.y; }
 };
