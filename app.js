@@ -1,9 +1,6 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const canvas = document.getElementById('c');
-const statEl = document.getElementById('stat');
-const walkBtn = document.getElementById('walkBtn');
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let renderer;
@@ -27,14 +24,6 @@ scene.fog = new THREE.Fog(0x9ec6e2, 360, 1000);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 2500);
 camera.position.set(120, 115, 160);
 
-const controls = new OrbitControls(camera, canvas);
-controls.target.set(-60, 0, -55);
-controls.enableDamping = !reduce;
-controls.dampingFactor = 0.08;
-controls.minDistance = 12;
-controls.maxDistance = 750;
-controls.maxPolarAngle = Math.PI * 0.495;
-controls.update();
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x60704f, 1.7));
 const sun = new THREE.DirectionalLight(0xfff1d4, 2.3);
@@ -330,81 +319,70 @@ label('Ahsan Home', AH.x, 22, AH.z + 6, '#ffd0b8');
 label('Maidan', MD.x, 14, MD.z, '#d8f5b6');
 label('Poki Nadi', -20, 8, 153, '#bfe8ff');
 
-/* ---------- navigation / walk mode ---------- */
-const POIS = {
-  junction: { cam: [95, 85, 125], target: [-15, 0, -18] },
-  masjid: { cam: [-12, 48, 22], target: [MO.x, 2, MO.z] },
-  ahsan: { cam: [-105, 52, -68], target: [AH.x, 2, AH.z] },
-  maidan: { cam: [-175, 70, 5], target: [MD.x, 0, MD.z] },
-  nadi: { cam: [70, 60, 250], target: [-18, 0, 150] },
-};
-const keys = Object.create(null);
-const player = { x: -18, z: -12, yaw: 0, pitch: -0.05 };
-let mode = 'orbit';
+/* ---------- player character ---------- */
+function part(geo, mat, parent, x, y, z, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow; m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+const skin  = solid(0xd8a07a, 0.85);
+const shirt = solid(0x2f6f9e, 0.85);
+const pants = solid(0x39424d, 0.9);
+const shoe  = solid(0x22262a, 0.9);
+const hair  = solid(0x2b211c, 0.9);
 
-function go(key) {
-  const p = POIS[key];
-  if (!p) return;
-  if (mode === 'walk') toggleWalk(false);
-  camera.position.set(...p.cam);
-  controls.target.set(...p.target);
-  controls.update();
-}
-function reset() {
-  if (mode === 'walk') toggleWalk(false);
-  camera.position.set(120, 115, 160);
-  controls.target.set(-60, 0, -55);
-  controls.update();
-}
-function toggleWalk(on) {
-  if (on) {
-    mode = 'walk';
-    controls.enabled = false;
-    const spot = findFree(controls.target.x, controls.target.z);
-    player.x = spot.x;
-    player.z = spot.z;
-    player.yaw = Math.PI;
-    camera.position.set(player.x, 1.7, player.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.set(player.pitch, player.yaw, 0);
-    walkBtn.classList.add('on');
-    walkBtn.textContent = 'Explore';
-    statEl.textContent = 'Chalne ka mode · WASD';
-  } else {
-    mode = 'orbit';
-    controls.enabled = true;
-    controls.target.set(player.x, 0, player.z);
-    camera.position.set(player.x + 45, 40, player.z + 55);
-    controls.update();
-    walkBtn.classList.remove('on');
-    walkBtn.textContent = 'Chalna';
-    statEl.textContent = 'Explore mode';
-  }
-}
-walkBtn.addEventListener('click', () => toggleWalk(mode === 'orbit'));
-document.getElementById('resetBtn').addEventListener('click', reset);
-document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+const character = new THREE.Group();
+scene.add(character);
+const body = new THREE.Group();
+character.add(body);
+part(new THREE.BoxGeometry(1.1, 1.5, 0.65), shirt, body, 0, 2.2, 0);
+part(new THREE.CylinderGeometry(0.16, 0.16, 0.25, 10), skin, body, 0, 2.92, 0);
+part(new THREE.SphereGeometry(0.48, 16, 12), skin, body, 0, 3.3, 0);
+part(new THREE.SphereGeometry(0.5, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hair, body, 0, 3.46, 0);
 
-let dragging = false, lastX = 0, lastY = 0;
-canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-window.addEventListener('pointerup', () => { dragging = false; });
-window.addEventListener('pointermove', e => {
-  if (!dragging || mode !== 'walk') return;
-  player.yaw -= (e.clientX - lastX) * 0.0035;
-  player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (e.clientY - lastY) * 0.003));
-  lastX = e.clientX; lastY = e.clientY;
-  camera.rotation.set(player.pitch, player.yaw, 0);
+const arms = [];
+for (const s of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.position.set(s * 0.72, 2.75, 0);
+  body.add(pivot);
+  part(new THREE.CylinderGeometry(0.16, 0.14, 0.95, 10), shirt, pivot, 0, -0.48, 0);
+  part(new THREE.CylinderGeometry(0.13, 0.12, 0.85, 10), skin, pivot, 0, -1.35, 0);
+  arms.push(pivot);
+}
+const legs = [];
+for (const s of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.position.set(s * 0.3, 1.45, 0);
+  body.add(pivot);
+  part(new THREE.CylinderGeometry(0.2, 0.17, 0.95, 10), pants, pivot, 0, -0.5, 0);
+  part(new THREE.CylinderGeometry(0.16, 0.15, 0.85, 10), pants, pivot, 0, -1.4, 0);
+  part(new THREE.BoxGeometry(0.38, 0.2, 0.65), shoe, pivot, 0, -1.9, -0.12);
+  legs.push(pivot);
+}
+
+// Always-visible outline: third person me deewar ke peeche bhi insaan chhupa nahi.
+const ghostMat = new THREE.MeshBasicMaterial({
+  color: 0x123844, transparent: true, opacity: 0.42,
+  depthTest: false, depthWrite: false
 });
-window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'KeyR') reset();
-  if (e.code === 'KeyM') toggleWalk(mode === 'orbit');
-  const nums = { Digit1: 'junction', Digit2: 'masjid', Digit3: 'ahsan', Digit4: 'maidan', Digit5: 'nadi' };
-  if (nums[e.code]) go(nums[e.code]);
-  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+const ghost = new THREE.Group();
+ghost.renderOrder = 999;
+scene.add(ghost);
+part(new THREE.BoxGeometry(1.22, 1.62, 0.78), ghostMat, ghost, 0, 2.2, 0, false);
+part(new THREE.SphereGeometry(0.52, 12, 10), ghostMat, ghost, 0, 3.3, 0, false);
+[-1, 1].forEach(s => {
+  const g = new THREE.Group(); g.position.set(s * 0.72, 2.75, 0); ghost.add(g);
+  part(new THREE.CylinderGeometry(0.21, 0.19, 2.2, 8), ghostMat, g, 0, -1.1, 0, false);
 });
-window.addEventListener('keyup', e => { keys[e.code] = false; });
+[-1, 1].forEach(s => {
+  const g = new THREE.Group(); g.position.set(s * 0.3, 1.45, 0); ghost.add(g);
+  part(new THREE.CylinderGeometry(0.25, 0.21, 2.2, 8), ghostMat, g, 0, -1.1, 0, false);
+});
+ghost.visible = false;
 
+/* ---------- collision ---------- */
 function blocked(x, z) {
   if (Math.abs(x) > 480 || Math.abs(z) > 480) return true;
   if (z > 143 && z < 161 && !(x > -27 && x < -9)) return true;
@@ -413,46 +391,136 @@ function blocked(x, z) {
   }
   return false;
 }
-function findFree(x, z) {
-  for (let r = 0; r <= 90; r += 2) {
-    for (let a = 0; a < 12; a++) {
-      const th = a * Math.PI / 6;
-      const nx = x + Math.cos(th) * r, nz = z + Math.sin(th) * r;
-      if (!blocked(nx, nz)) return { x: nx, z: nz };
-    }
-  }
-  return { x, z };
+
+/* ---------- state + input ---------- */
+const player = { x: -18, z: -12, y: 0, vy: 0, yaw: 0, view: 'third', dist: 10, run: false };
+let camYaw = 0, camPitch = 0.25;
+let animT = 0, grounded = true;
+const keys = Object.create(null);
+let dragging = false, lastX = 0, lastY = 0;
+
+function resetPlayer() {
+  player.x = -18; player.z = -12; player.y = 0; player.vy = 0;
+  player.dist = 10; camYaw = 0; camPitch = 0.25; grounded = true;
 }
-function walk(dt) {
-  const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const side = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  if (keys.ArrowLeft && !keys.KeyA) player.yaw += dt * 1.5;
-  if (keys.ArrowRight && !keys.KeyD) player.yaw -= dt * 1.5;
-  if (fwd || side) {
-    const speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * dt;
-    const len = Math.hypot(fwd, side) || 1;
-    const dx = (-Math.sin(player.yaw) * fwd + Math.cos(player.yaw) * side) / len * speed;
-    const dz = (-Math.cos(player.yaw) * fwd - Math.sin(player.yaw) * side) / len * speed;
-    if (!blocked(player.x + dx, player.z)) player.x += dx;
-    if (!blocked(player.x, player.z + dz)) player.z += dz;
-    camera.rotation.set(player.pitch, player.yaw, 0);
-  }
-  camera.position.set(player.x, 1.7, player.z);
-  statEl.textContent = `Chal rahe ho · x ${player.x.toFixed(0)} m · z ${player.z.toFixed(0)} m`;
+function setView(v) {
+  player.view = v === 'first' ? 'first' : 'third';
+  character.visible = player.view === 'third';
+  if (player.view === 'first') ghost.visible = false;
 }
 
-/* ---------- loop / resize ---------- */
+canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  camYaw -= (e.clientX - lastX) * 0.005;
+  camPitch = Math.max(0.06, Math.min(0.9, camPitch - (e.clientY - lastY) * 0.004));
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  player.dist = Math.max(4, Math.min(28, player.dist + e.deltaY * 0.01));
+}, { passive: false });
+canvas.addEventListener('dblclick', () => setView(player.view === 'third' ? 'first' : 'third'));
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'KeyV') setView(player.view === 'third' ? 'first' : 'third');
+  if (e.code === 'KeyR') resetPlayer();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+/* ---------- animation + movement ---------- */
+function animateCharacter(dt, moving) {
+  animT += dt * (player.run ? 13 : 7.5);
+  const swing = moving ? Math.sin(animT) * (player.run ? 0.95 : 0.55) : 0;
+  legs[0].rotation.x = swing;
+  legs[1].rotation.x = -swing;
+  arms[0].rotation.x = -swing * 0.75;
+  arms[1].rotation.x = swing * 0.75;
+  if (!grounded) {
+    legs[0].rotation.x = -0.65; legs[1].rotation.x = 0.35;
+    arms[0].rotation.x = -1.25; arms[1].rotation.x = -1.25;
+  }
+  const bob = moving
+    ? Math.abs(Math.sin(animT)) * (player.run ? 0.16 : 0.08)
+    : Math.sin(performance.now() * 0.0022) * 0.025;
+  body.position.y = bob + Math.max(0, player.y) * 0.06;
+  character.position.set(player.x, player.y, player.z);
+  character.rotation.y = player.yaw;
+  ghost.position.copy(character.position);
+  ghost.rotation.copy(character.rotation);
+}
+
+function movePlayer(dt) {
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const moving = f !== 0 || s !== 0;
+  player.run = !!(keys.ShiftLeft || keys.ShiftRight);
+  let dx = 0, dz = 0;
+  if (moving) {
+    const len = Math.hypot(f, s);
+    dx = (-Math.sin(camYaw) * f + Math.cos(camYaw) * s) / len;
+    dz = (-Math.cos(camYaw) * f - Math.sin(camYaw) * s) / len;
+    player.yaw = Math.atan2(-dx, -dz);
+  }
+  const speed = (player.run ? 16 : 8) * dt;
+  if (dx || dz) {
+    if (!blocked(player.x + dx * speed, player.z)) player.x += dx * speed;
+    if (!blocked(player.x, player.z + dz * speed)) player.z += dz * speed;
+  }
+  if (keys.Space && grounded) { player.vy = 9.5; grounded = false; }
+  if (!grounded) {
+    player.vy -= 24 * dt;
+    player.y += player.vy * dt;
+    if (player.y <= 0) { player.y = 0; player.vy = 0; grounded = true; }
+  }
+  animateCharacter(dt, moving);
+}
+
+function updateCamera() {
+  if (player.view === 'first') {
+    const fpPitch = Math.max(-1.2, Math.min(1.2, camPitch - 0.25));
+    camera.position.set(player.x, player.y + 3.05, player.z);
+    const dir = new THREE.Vector3(
+      -Math.sin(camYaw) * Math.cos(fpPitch),
+      Math.sin(fpPitch),
+      -Math.cos(camYaw) * Math.cos(fpPitch)
+    );
+    camera.lookAt(camera.position.clone().add(dir));
+    return;
+  }
+  let d = player.dist;
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8;
+    const px = player.x + Math.sin(camYaw) * Math.cos(camPitch) * d * t;
+    const pz = player.z + Math.cos(camYaw) * Math.cos(camPitch) * d * t;
+    if (blocked(px, pz)) { d = Math.max(3.2, d * t - 0.6); break; }
+  }
+  const h = player.y + 2.5 + Math.sin(camPitch) * d;
+  camera.position.set(
+    player.x + Math.sin(camYaw) * Math.cos(camPitch) * d,
+    h,
+    player.z + Math.cos(camYaw) * Math.cos(camPitch) * d
+  );
+  camera.lookAt(player.x, player.y + 2.2, player.z);
+  ghost.visible = d < player.dist - 0.3;
+}
+
+/* ---------- loop ---------- */
 let last = performance.now();
-function animate(now) {
-  requestAnimationFrame(animate);
+function frame(now) {
+  requestAnimationFrame(frame);
   if (document.hidden) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (mode === 'walk') walk(dt);
-  else controls.update();
+  movePlayer(dt);
+  updateCamera();
   renderer.render(scene, camera);
 }
-requestAnimationFrame(animate);
+requestAnimationFrame(frame);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -471,4 +539,9 @@ addEventListener('pagehide', () => {
   renderer.dispose();
 });
 
-window.HUTAP = { scene, camera, controls, POIS, roads, collisions, go, reset, toggleWalk, get mode() { return mode; } };
+window.HUTAP = {
+  scene, camera, roads, collisions, character,
+  setView, resetPlayer,
+  get view() { return player.view; },
+  get position() { return { x: player.x, y: player.y, z: player.z }; }
+};
