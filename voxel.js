@@ -9,7 +9,7 @@ try {
   throw err;
 }
 const small = Math.min(innerWidth, innerHeight) < 700;
-let ratio = Math.min(devicePixelRatio, small ? 0.9 : 1.1);
+let ratio = Math.min(devicePixelRatio, small ? 0.85 : 1.0);
 renderer.setPixelRatio(ratio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -17,14 +17,14 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const daySky = new THREE.Color(0x8ec5e8), nightSky = new THREE.Color(0x0d1730);
 scene.background = daySky.clone();
-scene.fog = new THREE.Fog(scene.background.clone(), 45, 125);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 400);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x55704a, 1.5));
-const sun = new THREE.DirectionalLight(0xfff3da, 1.9);
+scene.fog = new THREE.Fog(scene.background.clone(), 35, 105);
+const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 300);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x55704a, 1.55));
+const sun = new THREE.DirectionalLight(0xfff3da, 1.8);
 sun.position.set(60, 100, 40);
 scene.add(sun);
 
-/* block palette (original procedural colors — no copyrighted assets) */
+/* ---------- palette (original procedural blocks) ---------- */
 const TYPES = [
   null,
   { n: 'grass',  c: 0x6aa84f },
@@ -33,153 +33,230 @@ const TYPES = [
   { n: 'wood',   c: 0x6b4a2f },
   { n: 'leaf',   c: 0x3f7a3f },
   { n: 'plank',  c: 0xc79a63 },
-  { n: 'glass',  c: 0x9fd8e8, transparent: true, opacity: 0.45 },
+  { n: 'glass',  c: 0x9fd8e8, transparent: true, opacity: 0.5 },
   { n: 'brick',  c: 0xa04536 },
   { n: 'sand',   c: 0xd8c89a },
   { n: 'water',  c: 0x3f8fc0, transparent: true, opacity: 0.65 },
   { n: 'green',  c: 0x2e8b6b },
-  { n: 'white',  c: 0xf0efe3 }
+  { n: 'white',  c: 0xf0efe3 },
+  { n: 'bedrock',c: 0x3a3a3a }
 ];
 function blockTexture(color, seed) {
   const cnv = document.createElement('canvas');
   cnv.width = cnv.height = 16;
   const ctx = cnv.getContext('2d');
   const base = new THREE.Color(color);
-  const hex = v => '#' + v.getHexString();
-  ctx.fillStyle = hex(base); ctx.fillRect(0, 0, 16, 16);
+  const hx = c => '#' + c.getHexString();
+  ctx.fillStyle = hx(base); ctx.fillRect(0, 0, 16, 16);
   let s = seed * 7919 + 13;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  for (let i = 0; i < 70; i++) {
-    const k = rnd() > 0.5 ? 1.16 : 0.84;
-    ctx.fillStyle = hex(base.clone().multiplyScalar(k));
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = hx(base.clone().multiplyScalar(rnd() > 0.5 ? 1.14 : 0.86));
     ctx.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1);
   }
   const t = new THREE.CanvasTexture(cnv);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
+  t.magFilter = t.minFilter = THREE.NearestFilter;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const materials = TYPES.map((d, i) => d ? new THREE.MeshLambertMaterial({
-  map: blockTexture(d.c, i),
-  transparent: !!d.transparent, opacity: d.opacity || 1,
-  depthWrite: !d.transparent
+  map: blockTexture(d.c, i), transparent: !!d.transparent,
+  opacity: d.opacity || 1, depthWrite: !d.transparent
 }) : null);
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
-/* world */
-const blocks = new Map();
-const kOf = (x, y, z) => x + '|' + y + '|' + z;
-function setBlock(x, y, z, t) {
-  const k = kOf(x, y, z);
-  if (t === 0) blocks.delete(k); else blocks.set(k, t);
+/* ---------- infinite deterministic world ---------- */
+const CH = 16, VIEW = 3, SEA = 2, MINY = -64, MAXY = 48;
+const keyOf = (x, y, z) => x + '|' + y + '|' + z;
+const edits = new Map();
+const SAVE_KEY = 'bw2_edits_v1';
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  for (const k in raw) edits.set(k, raw[k]);
+} catch (e) {}
+function saveEdits() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.fromEntries(edits))); } catch (e) {}
+}
+function hash(x, z) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 function heightAt(x, z) {
-  const h = 3 + Math.sin(x * 0.17) * 1.3 + Math.cos(z * 0.14) * 1.1 + Math.sin((x + z) * 0.08) * 1.1;
-  return Math.max(2, Math.min(7, Math.round(h)));
+  const n = Math.sin(x * 0.055) * Math.cos(z * 0.062) * 6
+          + Math.sin((x + z) * 0.019) * 7
+          + (hash(Math.floor(x / 8), Math.floor(z / 8)) - 0.5) * 4;
+  return Math.max(0, Math.min(22, Math.round(6 + n)));
 }
-for (let x = -24; x < 24; x++) {
-  for (let z = -24; z < 24; z++) {
-    const road = Math.abs(x) <= 2 || Math.abs(z) <= 2;
-    const pond = x >= 12 && x <= 20 && z >= 10 && z <= 18;
-    const h = road ? 3 : (pond ? 2 : heightAt(x, z));
-    for (let y = h - 2; y <= h; y++) {
-      let t = y === h ? 1 : (y === h - 1 ? 2 : 3);
-      if (road && y === h) t = 9;
-      if (pond && y === h) t = 10;
-      setBlock(x, y, z, t);
+const HOMES = [
+  { x: -10, z: -8, w: 9, d: 8 },
+  { x: 10, z: -6, w: 8, d: 8 },
+  { x: -4, z: 14, w: 9, d: 7 }
+];
+function blockAt(x, y, z) {
+  if (y < MINY || y > MAXY) return 0;
+  const e = edits.get(keyOf(x, y, z));
+  if (e !== undefined) return e;
+  const h = heightAt(x, z);
+  if (y > h) {
+    if (h < SEA && y <= SEA) return 10;
+    if (hash(x, z) > 0.9975 && y >= h + 1 && y <= h + 3) return 4;
+    if (hash(x + 91, z - 37) > 0.997 && y >= h + 2 && y <= h + 5) return 5;
+    for (const o of HOMES) {
+      if (x >= o.x && x < o.x + o.w && z >= o.z && z < o.z + o.d && y >= h + 1 && y <= h + 4) {
+        const edge = x === o.x || x === o.x + o.w - 1 || z === o.z || z === o.z + o.d - 1;
+        if (edge && !(z === o.z + o.d - 1 && x >= o.x + 3 && x <= o.x + 4 && y <= h + 3)) return 6;
+        if (!edge && y === h + 4) return 8;
+      }
     }
+    return 0;
   }
+  if (y === h) return hash(Math.floor(x / 16), Math.floor(z / 16)) > 0.78 ? 9 : 1;
+  if (y >= h - 3) return 2;
+  if (y === MINY) return 13;
+  if (hash(x * 3 + y, z * 7 - y) < 0.012) return 0;
+  return 3;
 }
-function plot(x0, z0, w, d, base) {
-  for (let x = x0 - 1; x <= x0 + w; x++) for (let z = z0 - 1; z <= z0 + d; z++) {
-    for (let y = base + 1; y <= base + 7; y++) setBlock(x, y, z, 0);
-    setBlock(x, base, z, 9);
-  }
+function setBlock(x, y, z, t) {
+  const k = keyOf(x, y, z);
+  if (t === blockAt(x, y, z)) edits.delete(k); else edits.set(k, t);
+  saveEdits();
+  markChunk(Math.floor(x / CH), Math.floor(z / CH));
 }
-function house(x0, z0, w, d, wall, roof) {
-  const b = 4;
-  plot(x0, z0, w, d, b);
-  for (let y = b + 1; y <= b + 4; y++) {
-    for (let x = x0; x < x0 + w; x++) { setBlock(x, y, z0, wall); setBlock(x, y, z0 + d - 1, wall); }
-    for (let z = z0; z < z0 + d; z++) { setBlock(x0, y, z, wall); setBlock(x0 + w - 1, y, z, wall); }
-  }
-  for (let y = b + 1; y <= b + 3; y++) { setBlock(x0 + 2, y, z0 + d - 1, 0); setBlock(x0 + 3, y, z0 + d - 1, 0); }
-  for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) setBlock(x, b + 5, z, roof);
-}
-house(-20, -16, 10, 9, 6, 8);
-house(-20, 6, 10, 9, 12, 8);
-house(6, -20, 11, 9, 6, 4);
-house(14, -8, 9, 9, 12, 8);
-house(-10, 14, 10, 8, 6, 8);
-// little green building + tower
-plot(-16, -4, 9, 8, 4);
-for (let y = 5; y <= 8; y++) for (let x = -16; x <= -8; x++) { setBlock(x, y, -4, 11); setBlock(x, y, 3, 11); }
-for (let z = -4; z <= 3; z++) for (let y = 5; y <= 8; y++) { setBlock(-16, y, z, 11); setBlock(-8, y, z, 11); }
-for (let x = -16; x <= -8; x++) for (let z = -4; z <= 3; z++) setBlock(x, 9, z, 11);
-for (let y = 5; y <= 12; y++) setBlock(-15, y, -3, 12);
-// gate posts
-for (let y = 4; y <= 7; y++) { setBlock(-4, y, 4, 4); setBlock(4, y, 4, 4); }
 
-/* keep only surface blocks (fully surrounded blocks are never visible) */
-function cullHidden() {
-  const hidden = [];
-  for (const [k] of blocks) {
-    const [x, y, z] = k.split('|').map(Number);
-    const exposed = [[x + 1, y, z], [x - 1, y, z], [x, y, z + 1], [x, y, z - 1], [x, y + 1, z]]
-      .some(([a, b, c]) => !blocks.has(kOf(a, b, c)));
-    if (!exposed) hidden.push(k);
-  }
-  hidden.forEach(k => blocks.delete(k));
+/* ---------- chunk streaming with LOD ---------- */
+const chunks = new Map();
+let pickables = [];
+function refreshPickables() {
+  pickables = [];
+  for (const c of chunks.values()) if (c.group) c.group.traverse(o => {
+    if (o.isMesh && !o.userData.impostor) pickables.push(o);
+  });
 }
-cullHidden();
-
-/* saved edits */
-const SAVE_KEY = 'bw_edits_v1';
-let edits = {};
-try { edits = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch (e) { edits = {}; }
-for (const k in edits) {
-  const [x, y, z] = k.split('|').map(Number);
-  setBlock(x, y, z, edits[k]);
+function disposeChunk(c) {
+  if (!c || !c.group) return;
+  scene.remove(c.group);
+  c.group.traverse(o => {
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    if (o.userData.impostor) {
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    } else if (o.dispose) o.dispose();
+  });
 }
-function saveEdits() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(edits)); } catch (e) {} }
-
-/* instanced meshes */
-let meshes = [];
 const dummy = new THREE.Object3D();
-function rebuild() {
-  for (const m of meshes) { scene.remove(m); m.dispose(); }
-  meshes = [];
+function instancedFor(entries) {
   const byType = new Map();
-  for (const [k, t] of blocks) { if (!byType.has(t)) byType.set(t, []); byType.get(t).push(k); }
-  for (const [t, keys] of byType) {
-    if (!materials[t]) continue;
-    const im = new THREE.InstancedMesh(boxGeo, materials[t], keys.length);
-    keys.forEach((k, i) => {
-      const [x, y, z] = k.split('|').map(Number);
+  for (const [x, y, z, t] of entries) {
+    if (!byType.has(t)) byType.set(t, []);
+    byType.get(t).push([x, y, z]);
+  }
+  const out = [];
+  for (const [t, list] of byType) {
+    const im = new THREE.InstancedMesh(boxGeo, materials[t], list.length);
+    const keys = new Array(list.length);
+    list.forEach(([x, y, z], i) => {
       dummy.position.set(x + 0.5, y + 0.5, z + 0.5);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
+      keys[i] = keyOf(x, y, z);
     });
     im.instanceMatrix.needsUpdate = true;
     im.userData.keys = keys;
-    im.userData.type = t;
-    scene.add(im);
-    meshes.push(im);
+    out.push(im);
+  }
+  return out;
+}
+function impostorFor(cx, cz) {
+  const cnv = document.createElement('canvas');
+  cnv.width = cnv.height = 16;
+  const ctx = cnv.getContext('2d');
+  let sum = 0;
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
+    const x = cx * CH + i, z = cz * CH + j;
+    const h = heightAt(x, z), t = blockAt(x, h, z);
+    sum += h;
+    ctx.fillStyle = '#' + new THREE.Color(TYPES[t] ? TYPES[t].c : 0x888888).getHexString();
+    ctx.fillRect(i, j, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(cnv);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(CH, CH),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(cx * CH + CH / 2, sum / 256 + 0.7, cz * CH + CH / 2);
+  mesh.userData.impostor = true;
+  return mesh;
+}
+function buildChunk(cx, cz, lod) {
+  const group = new THREE.Group();
+  if (lod === 1) group.add(impostorFor(cx, cz));
+  else {
+    const entries = [];
+    for (let i = 0; i < CH; i++) for (let j = 0; j < CH; j++) {
+      const x = cx * CH + i, z = cz * CH + j, h = heightAt(x, z);
+      if (lod === 2) {
+        const t = blockAt(x, h, z);
+        if (t) entries.push([x, h, z, t]);
+      } else {
+        const lo = Math.max(MINY, h - 7), hi = Math.min(MAXY, h + 8);
+        for (let y = lo; y <= hi; y++) {
+          const t = blockAt(x, y, z);
+          if (!t || t === 10) continue;
+          const exposed = !blockAt(x + 1, y, z) || !blockAt(x - 1, y, z) ||
+                          !blockAt(x, y + 1, z) || !blockAt(x, y - 1, z) ||
+                          !blockAt(x, y, z + 1) || !blockAt(x, y, z - 1);
+          if (exposed) entries.push([x, y, z, t]);
+        }
+      }
+    }
+    instancedFor(entries).forEach(m => group.add(m));
+  }
+  scene.add(group);
+  return { group, lod, cx, cz };
+}
+let pcx = 999, pcz = 999, pending = [];
+function desired(cx, cz) {
+  const d = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
+  if (d > VIEW) return 0;
+  if (d <= 1) return 3;
+  if (d <= 2) return 2;
+  return 1;
+}
+function markChunk(cx, cz) {
+  const lod = desired(cx, cz);
+  if (lod) pending.unshift({ cx, cz, lod });
+}
+function updateChunks() {
+  const ncx = Math.floor(player.x / CH), ncz = Math.floor(player.z / CH);
+  if (ncx !== pcx || ncz !== pcz) { pcx = ncx; pcz = ncz; pending = []; }
+  for (let dx = -VIEW; dx <= VIEW; dx++) for (let dz = -VIEW; dz <= VIEW; dz++) {
+    const cx = pcx + dx, cz = pcz + dz, k = cx + ',' + cz, lod = desired(cx, cz);
+    const c = chunks.get(k);
+    if (!c || c.lod !== lod) pending.push({ cx, cz, lod });
+  }
+  for (const [k, c] of chunks) {
+    if (desired(c.cx, c.cz) === 0) { disposeChunk(c); chunks.delete(k); refreshPickables(); }
+  }
+  let worked = false;
+  while (pending.length && !worked) {
+    const job = pending.shift();
+    if (!job.lod) continue;
+    const k = job.cx + ',' + job.cz, old = chunks.get(k);
+    if (old && old.lod === job.lod) continue;
+    if (old) disposeChunk(old);
+    chunks.set(k, buildChunk(job.cx, job.cz, job.lod));
+    refreshPickables();
+    worked = true;
   }
 }
-rebuild();
 
-const highlight = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
-  new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })
-);
-highlight.visible = false;
-highlight.renderOrder = 999;
-scene.add(highlight);
-
-/* hotbar */
-const HOT = [1, 2, 3, 4, 6, 8, 9, 11, 12];
+/* ---------- player ---------- */
+const HOT = [1, 2, 3, 4, 6, 8, 9, 11, 12, 13];
 let selected = 0;
 const hotbar = document.getElementById('hotbar');
 function drawHotbar() {
@@ -193,17 +270,14 @@ function drawHotbar() {
   });
 }
 drawHotbar();
-
-/* player + input */
-const player = { x: 0, y: 6, z: 8, vy: 0, yaw: 0, pitch: -0.45, view: 'first' };
+const player = { x: 0, y: 14, z: 2, vy: 0, yaw: 0, pitch: -0.45, view: 'first' };
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0, grounded = false, needPick = true;
 const ray = new THREE.Raycaster();
 let target = null;
-
 function solidAt(x, y, z) {
-  const t = blocks.get(kOf(Math.floor(x), Math.floor(y), Math.floor(z)));
-  return t !== undefined && t !== 0 && t !== 10 && t !== 7;
+  const t = blockAt(Math.floor(x), Math.floor(y), Math.floor(z));
+  return t !== 0 && t !== 10 && t !== 7;
 }
 function collides(x, y, z) {
   const r = 0.3, h = 1.8;
@@ -215,23 +289,20 @@ function collides(x, y, z) {
 }
 function pick() {
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = ray.intersectObjects(meshes, false);
+  const hits = ray.intersectObjects(pickables, false);
   for (const h of hits) {
-    if (h.distance > 5.5) break;
-    const k = h.object.userData.keys[h.instanceId];
+    if (h.distance > 6) break;
+    const k = h.object.userData.keys && h.object.userData.keys[h.instanceId];
     if (!k) continue;
     const [x, y, z] = k.split('|').map(Number);
-    return { x, y, z, t: h.object.userData.type, k, normal: h.face ? h.face.normal : null };
+    return { x, y, z, k };
   }
   return null;
 }
 function edit(k, t) {
-  const [ex, ey, ez] = k.split('|').map(Number);
-  if (t === 0 && ey > 0 && !blocks.has(kOf(ex, ey - 1, ez))) setBlock(ex, ey - 1, ez, 2);
-  setBlock(ex, ey, ez, t);
-  edits[k] = t;
-  saveEdits();
-  rebuild();
+  const [x, y, z] = k.split('|').map(Number);
+  if (t === 0 && y > MINY && !blockAt(x, y - 1, z)) setBlock(x, y - 1, z, 2);
+  setBlock(x, y, z, t);
   needPick = true;
 }
 canvas.addEventListener('pointerdown', e => {
@@ -240,13 +311,8 @@ canvas.addEventListener('pointerdown', e => {
   if (!target) return;
   if (e.button === 0) edit(target.k, 0);
   if (e.button === 2) {
-    const n = target.normal;
-    const nx = target.x + Math.round(n.x), ny = target.y + Math.round(n.y), nz = target.z + Math.round(n.z);
-    if (nx > -33 && nx < 32 && ny >= 0 && ny < 14 && nz > -33 && nz < 32) {
-      if (!collides(nx + 0.5, ny, nz + 0.5) || !(player.x > nx && player.x < nx + 1 && player.z > nz && player.z < nz + 1)) {
-        edit(kOf(nx, ny, nz), HOT[selected]);
-      }
-    }
+    const nx = target.x, ny = target.y + (e.shiftKey ? 1 : 0), nz = target.z + 1;
+    if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected]);
   }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -255,12 +321,11 @@ window.addEventListener('pointermove', e => {
   if (!dragging) return;
   player.yaw -= (e.clientX - lastX) * 0.004;
   player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - lastY) * 0.004));
-  lastX = e.clientX; lastY = e.clientY;
-  needPick = true;
+  lastX = e.clientX; lastY = e.clientY; needPick = true;
 });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  selected = (selected + (e.deltaY > 0 ? 1 : 8)) % HOT.length;
+  selected = (selected + (e.deltaY > 0 ? 1 : HOT.length - 1)) % HOT.length;
   drawHotbar();
 }, { passive: false });
 window.addEventListener('keydown', e => {
@@ -275,7 +340,6 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-/* movement + camera */
 function move(dt) {
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
@@ -294,11 +358,14 @@ function move(dt) {
   if (collides(player.x, ny, player.z)) {
     if (player.vy < 0) grounded = true;
     player.vy = 0;
-  } else {
-    player.y = ny;
-    grounded = false;
-  }
+  } else { player.y = ny; grounded = false; }
 }
+const highlight = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+  new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })
+);
+highlight.visible = false; highlight.renderOrder = 999;
+scene.add(highlight);
 function updateCamera() {
   if (player.view === 'first') {
     camera.position.set(player.x, player.y + 1.6, player.z);
@@ -314,13 +381,11 @@ function updateCamera() {
     camera.lookAt(player.x, player.y + 1.3, player.z);
   }
   if (needPick) { target = pick(); needPick = false; }
-  if (target) {
-    highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
-    highlight.visible = true;
-  } else highlight.visible = false;
+  highlight.visible = !!target;
+  if (target) highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
 }
 
-/* loop */
+/* ---------- loop ---------- */
 let last = performance.now(), clock = 0, acc = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -328,29 +393,30 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   move(dt);
+  updateChunks();
   updateCamera();
   clock += dt * 0.03;
   const day = (Math.sin(clock) + 1) / 2;
   scene.background.copy(nightSky).lerp(daySky, day);
   scene.fog.color.copy(scene.background);
-  sun.intensity = 0.45 + day * 1.5;
+  sun.intensity = 0.45 + day * 1.35;
   acc += dt; frames++;
   if (frames >= 45) {
     const avg = acc / frames;
-    if (avg > 0.028 && ratio > 0.45) { ratio = Math.max(0.45, ratio - 0.12); renderer.setPixelRatio(ratio); }
+    if (avg > 0.028 && ratio > 0.5) { ratio = Math.max(0.5, ratio - 0.12); renderer.setPixelRatio(ratio); }
     acc = 0; frames = 0;
   }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 window.BW = {
-  scene, camera, blocks, player, get view() { return player.view; },
-  get target() { return target; }, get selected() { return HOT[selected]; },
-  setBlock, rebuild, teleport(x, y, z) { player.x = x; player.y = y; player.z = z; player.vy = 0; }
+  scene, camera, edits, player, get chunks() { return chunks.size; },
+  get view() { return player.view; }, get target() { return target; },
+  get selected() { return HOT[selected]; }, blockAt, setBlock,
+  teleport(x, z) { player.x = x; player.z = z; player.y = heightAt(x, z) + 2; player.vy = 0; }
 };
