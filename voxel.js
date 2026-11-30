@@ -212,7 +212,7 @@ function buildChunk(cx, cz, lod) {
         for (let y = lo; y <= hi; y++) {
           const t = blockAt(x, y, z);
           if (!t) continue;
-          if (t === 10 && y !== SEA) continue;
+          if (t === 10) continue;
           const air = v => !v || v === 10 || v === 7;
           const exposed = air(blockAt(x + 1, y, z)) || air(blockAt(x - 1, y, z)) ||
                           air(blockAt(x, y + 1, z)) || air(blockAt(x, y - 1, z)) ||
