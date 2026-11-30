@@ -1,0 +1,59 @@
+:root {
+  --ink: #f4f7f5;
+  --muted: #b9c6c2;
+  --glass: rgba(12, 22, 28, 0.78);
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #6fe0c0;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #93b8d4; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+#c { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+#topbar {
+  position: fixed; left: 12px; right: 12px; top: 12px;
+  display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--glass); backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.22); z-index: 5;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.brand b { letter-spacing: .10em; font-size: 14px; }
+.brand small { color: var(--muted); font-size: 11px; }
+#actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+button {
+  font: inherit; font-size: 12px; color: var(--ink); cursor: pointer;
+  padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.07); transition: background .15s, transform .1s;
+}
+button:hover { background: rgba(255,255,255,.16); }
+button:active { transform: translateY(1px); }
+button.on { background: rgba(111,224,192,.22); border-color: var(--accent); color: #d9fff3; }
+
+#legend, #hint, #stat, #credit {
+  position: fixed; z-index: 4; border: 1px solid var(--line);
+  background: var(--glass); backdrop-filter: blur(8px); border-radius: 10px;
+}
+#legend { left: 12px; bottom: 58px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 7px 12px; max-width: min(680px, calc(100vw - 24px)); font-size: 11px; color: var(--muted); }
+#legend span { white-space: nowrap; }
+#legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+#hint { left: 12px; bottom: 12px; padding: 8px 10px; font-size: 11px; color: var(--muted); max-width: min(680px, calc(100vw - 24px)); }
+#stat { right: 12px; bottom: 58px; padding: 8px 10px; font-size: 11px; font-variant-numeric: tabular-nums; }
+#credit { right: 12px; bottom: 12px; padding: 8px 10px; font-size: 10px; color: var(--muted); max-width: 300px; text-align: right; }
+
+#fallback { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: linear-gradient(160deg, #93b8d4, #5c7466); }
+#fallback[hidden] { display: none; }
+.fb-card { max-width: 420px; padding: 22px; border-radius: 16px; background: rgba(12,22,28,.85); border: 1px solid var(--line); }
+.fb-card p { color: var(--muted); line-height: 1.5; }
+.fb-card a { color: var(--accent); }
+
+@media (max-width: 700px) {
+  #topbar { align-items: flex-start; flex-direction: column; gap: 8px; }
+  #actions { justify-content: flex-start; }
+  button { padding: 6px 8px; font-size: 11px; }
+  #legend { bottom: 92px; }
+  #hint { bottom: 52px; }
+  #credit { bottom: 8px; max-width: 200px; }
+  #stat { bottom: 92px; }
+}
