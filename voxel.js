@@ -19,6 +19,7 @@ const daySky = new THREE.Color(0x8ec5e8), nightSky = new THREE.Color(0x0d1730);
 scene.background = daySky.clone();
 scene.fog = new THREE.Fog(scene.background.clone(), 35, 105);
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 300);
+scene.add(camera);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x55704a, 1.55));
 const sun = new THREE.DirectionalLight(0xfff3da, 1.8);
 sun.position.set(60, 100, 40);
@@ -241,8 +242,8 @@ function updateChunks() {
   for (const [k, c] of chunks) {
     if (desired(c.cx, c.cz) === 0) { disposeChunk(c); chunks.delete(k); refreshPickables(); }
   }
-  let worked = false;
-  while (pending.length && !worked) {
+  let built = 0;
+  while (pending.length && built < 3) {
     const job = pending.shift();
     if (!job.lod) continue;
     const k = job.cx + ',' + job.cz, old = chunks.get(k);
@@ -250,13 +251,18 @@ function updateChunks() {
     if (old) disposeChunk(old);
     chunks.set(k, buildChunk(job.cx, job.cz, job.lod));
     refreshPickables();
-    worked = true;
+    built++;
   }
 }
 
 /* ---------- player ---------- */
 const HOT = [1, 2, 3, 4, 6, 8, 9, 11, 12, 13];
 let selected = 0;
+const hand = new THREE.Mesh(boxGeo, materials[HOT[0]]);
+hand.scale.setScalar(0.36);
+hand.position.set(0.62, -0.5, -1.0);
+hand.rotation.set(0.25, 0.5, 0.1);
+camera.add(hand);
 const hotbar = document.getElementById('hotbar');
 function drawHotbar() {
   hotbar.innerHTML = '';
@@ -267,11 +273,13 @@ function drawHotbar() {
     d.textContent = String(i + 1);
     hotbar.appendChild(d);
   });
+  hand.material = materials[HOT[selected]];
 }
 drawHotbar();
-const player = { x: 0, y: 14, z: 2, vy: 0, yaw: 0, pitch: -0.45, view: 'first' };
+const player = { x: 0, y: 14, z: 2, vy: 0, yaw: 0, pitch: -0.22, view: 'first' };
 const keys = Object.create(null);
 let dragging = false, lastX = 0, lastY = 0, grounded = false, needPick = true;
+let movingNow = false, walkT = 0;
 const ray = new THREE.Raycaster();
 let target = null;
 function solidAt(x, y, z) {
@@ -298,20 +306,21 @@ function pick() {
   }
   return null;
 }
-function edit(k, t) {
+function edit(k, t, fx) {
   const [x, y, z] = k.split('|').map(Number);
   if (t === 0 && y > MINY && !blockAt(x, y - 1, z)) setBlock(x, y - 1, z, 2);
   setBlock(x, y, z, t);
+  if (fx) { burst(x, y, z, t); blip(t === 0 ? 170 : 420, 0.08); }
   needPick = true;
 }
 canvas.addEventListener('pointerdown', e => {
   dragging = true; lastX = e.clientX; lastY = e.clientY;
   target = pick();
   if (!target) return;
-  if (e.button === 0) edit(target.k, 0);
+  if (e.button === 0) edit(target.k, 0, true);
   if (e.button === 2) {
     const nx = target.x, ny = target.y + (e.shiftKey ? 1 : 0), nz = target.z + 1;
-    if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected]);
+    if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected], true);
   }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -342,6 +351,8 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 function move(dt) {
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  movingNow = !!(f || s);
+  if (movingNow) walkT += dt * 10;
   let dx = 0, dz = 0;
   if (f || s) {
     const len = Math.hypot(f, s);
@@ -361,13 +372,46 @@ function move(dt) {
 }
 const highlight = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
-  new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })
+  new THREE.LineBasicMaterial({ color: 0x101820, transparent: true, opacity: 0.55 })
 );
-highlight.visible = false; highlight.renderOrder = 999;
+highlight.visible = false; highlight.renderOrder = 999; highlight.scale.setScalar(0.99);
 scene.add(highlight);
+
+const particles = [];
+function burst(x, y, z, t) {
+  const col = TYPES[t] ? TYPES[t].c : 0xffffff;
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+    m.scale.setScalar(0.1 + Math.random() * 0.12);
+    m.position.set(x + 0.5, y + 0.5, z + 0.5);
+    scene.add(m);
+    particles.push({ m, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 4, life: 0.6 });
+  }
+}
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt; p.vy -= 12 * dt;
+    p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+    p.m.material.opacity = Math.max(0, p.life / 0.6);
+    p.m.rotation.x += dt * 5;
+    if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); particles.splice(i, 1); }
+  }
+}
+let actx = null;
+function blip(freq, dur) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = freq; g.gain.value = 0.045;
+    o.connect(g); g.connect(actx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
 function updateCamera() {
   if (player.view === 'first') {
-    camera.position.set(player.x, player.y + 1.6, player.z);
+    camera.position.set(player.x, player.y + 1.6 + (movingNow ? Math.sin(walkT) * 0.045 : 0), player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else {
@@ -379,8 +423,11 @@ function updateCamera() {
     );
     camera.lookAt(player.x, player.y + 1.3, player.z);
   }
+  hand.visible = player.view === 'first';
+  hand.position.y = -0.5 + (movingNow ? Math.sin(walkT) * 0.025 : Math.sin(performance.now() * 0.002) * 0.008);
+  hand.rotation.z = 0.1 + (movingNow ? Math.sin(walkT * 0.5) * 0.06 : 0);
   if (needPick) { target = pick(); needPick = false; }
-  highlight.visible = !!target;
+  highlight.visible = !!target && Math.hypot(camera.position.x - target.x - 0.5, camera.position.y - target.y - 0.5, camera.position.z - target.z - 0.5) > 1.4;
   if (target) highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
 }
 
@@ -394,6 +441,7 @@ function frame(now) {
   move(dt);
   updateChunks();
   updateCamera();
+  updateParticles(dt);
   clock += dt * 0.03;
   const day = (Math.sin(clock) + 1) / 2;
   scene.background.copy(nightSky).lerp(daySky, day);
