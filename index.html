@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hutap More 3D — Khalari</title>
+<meta name="description" content="Hutap More, Khalari ka game-ready 3D map: roads, ghar, masjid, Ahsan Home, maidan aur Poki Nadi.">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.166.1/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<header id="topbar">
+  <div class="brand"><span class="dot"></span><b>HUTAP MORE</b><small>3D map · Khalari</small></div>
+  <nav id="actions">
+    <button data-go="junction">Junction</button>
+    <button data-go="masjid">Masjid</button>
+    <button data-go="ahsan">Ahsan Home</button>
+    <button data-go="maidan">Maidan</button>
+    <button data-go="nadi">Poki Nadi</button>
+    <button id="walkBtn">Chalna</button>
+    <button id="resetBtn">Reset</button>
+  </nav>
+</header>
+
+<div id="legend">
+  <span><i style="background:#4a4f55"></i>SH7 highway</span>
+  <span><i style="background:#9a9382"></i>Kacha lane</span>
+  <span><i style="background:#f0dfb8"></i>Ghar</span>
+  <span><i style="background:#2e8b6b"></i>Masjid</span>
+  <span><i style="background:#c9563f"></i>Gate / truck</span>
+  <span><i style="background:#74a75e"></i>Maidan</span>
+  <span><i style="background:#5aa7c8"></i>Poki Nadi</span>
+</div>
+
+<div id="hint">Drag = ghoomna · Wheel = zoom · WASD = chalna (pehle "Chalna" dabao) · 1-5 = jagah · R = reset</div>
+<div id="stat">Explore mode</div>
+<div id="credit">Procedural 3D · Google imagery copy nahi ki gayi · 360° yahan user photosphere (Dec 2023) hai, Google car nahi</div>
+
+<div id="fallback" hidden>
+  <div class="fb-card">
+    <b>3D yahan nahi chal paya</b>
+    <p> browser me WebGL band hai ya CDN load nahi hua. Dusre browser me kholo ya internet check karo.</p>
+    <a href="https://www.google.com/maps/place/Hutap+More/@23.6395231,84.9961222,17z" target="_blank" rel="noopener">Google Maps pe dekho</a>
+  </div>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
