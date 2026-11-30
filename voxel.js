@@ -60,8 +60,8 @@ function blockTexture(color, seed) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const materials = TYPES.map((d, i) => d ? new THREE.MeshStandardMaterial({
-  map: blockTexture(d.c, i), roughness: 1,
+const materials = TYPES.map((d, i) => d ? new THREE.MeshLambertMaterial({
+  map: blockTexture(d.c, i),
   transparent: !!d.transparent, opacity: d.opacity || 1,
   depthWrite: !d.transparent
 }) : null);
@@ -120,6 +120,19 @@ for (let x = -16; x <= -8; x++) for (let z = -4; z <= 3; z++) setBlock(x, 9, z, 
 for (let y = 5; y <= 12; y++) setBlock(-15, y, -3, 12);
 // gate posts
 for (let y = 4; y <= 7; y++) { setBlock(-4, y, 4, 4); setBlock(4, y, 4, 4); }
+
+/* keep only surface blocks (fully surrounded blocks are never visible) */
+function cullHidden() {
+  const hidden = [];
+  for (const [k] of blocks) {
+    const [x, y, z] = k.split('|').map(Number);
+    const exposed = [[x + 1, y, z], [x - 1, y, z], [x, y, z + 1], [x, y, z - 1], [x, y + 1, z]]
+      .some(([a, b, c]) => !blocks.has(kOf(a, b, c)));
+    if (!exposed) hidden.push(k);
+  }
+  hidden.forEach(k => blocks.delete(k));
+}
+cullHidden();
 
 /* saved edits */
 const SAVE_KEY = 'bw_edits_v1';
@@ -213,7 +226,9 @@ function pick() {
   return null;
 }
 function edit(k, t) {
-  setBlock(...k.split('|').map(Number), t);
+  const [ex, ey, ez] = k.split('|').map(Number);
+  if (t === 0 && ey > 0 && !blocks.has(kOf(ex, ey - 1, ez))) setBlock(ex, ey - 1, ez, 2);
+  setBlock(ex, ey, ez, t);
   edits[k] = t;
   saveEdits();
   rebuild();
