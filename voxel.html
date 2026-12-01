@@ -2,18 +2,25 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Block World 3D</title>
 <link rel="stylesheet" href="./voxel.css">
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js"}}
+{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js"}}
 </script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="cross"></div>
 <div id="hotbar"></div>
-<div id="hint">Click = mouse lock · Esc = cursor · left break · right place · WASD · 1-9</div>
+<div id="hint">Tap = block place · Hold tap = break · Drag = look · WASD · 1-9 · Esc = cursor</div>
+<div id="mobile-hint">
+  <div id="stick-hint">✋ Stick ko dhoondho — jaise mobile me raaste</div>
+  <div id="tap-hint">👆 Ek baar tap = block lagao</div>
+  <div id="hold-hint">⏬ Hold tap = block toddo · Drag = camera</div>
+</div>
+<div id="joy"><div id="joy-knob"></div></div>
+<button id="camtoggle" class="cam-toggle">📷 <span class="cam-label">3rd</span></button>
 <script type="module" src="./voxel.js"></script>
 </body>
 </html>

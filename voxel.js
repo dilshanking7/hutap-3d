@@ -67,7 +67,7 @@ const materials = TYPES.map((d, i) => d ? new THREE.MeshLambertMaterial({
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
 /* ---------- infinite deterministic world ---------- */
-const CH = 16, VIEW = 2, SEA = 2, MINY = -64, MAXY = 48;
+const CH = 16, VIEW = 2, SEA = 2, MINY = -64, MAXAY = 48;
 const keyOf = (x, y, z) => x + '|' + y + '|' + z;
 const edits = new Map();
 const SAVE_KEY = 'bw2_edits_v1';
@@ -95,7 +95,7 @@ const HOMES = [
   { x: -4, z: 14, w: 9, d: 7 }
 ];
 function blockAt(x, y, z) {
-  if (y < MINY || y > MAXY) return 0;
+  if (y < MINY || y > MAXAY) return 0;
   const e = edits.get(keyOf(x, y, z));
   if (e !== undefined) return e;
   const h = heightAt(x, z);
@@ -208,7 +208,7 @@ function buildChunk(cx, cz, lod) {
         const t = blockAt(x, h, z);
         if (t) entries.push([x, h, z, t]);
       } else {
-        const lo = Math.max(MINY, h - 4), hi = Math.min(MAXY, h + 6);
+        const lo = Math.max(MINY, h - 4), hi = Math.min(MAXAY, h + 6);
         for (let y = lo; y <= hi; y++) {
           const t = blockAt(x, y, z);
           if (!t) continue;
@@ -234,7 +234,7 @@ function desired(cx, cz) {
   return 1;
 }
 function surfaceY(x, z) {
-  for (let y = MAXY; y >= MINY; y--) {
+  for (let y = MAXAY; y >= MINY; y--) {
     const t = blockAt(x, y, z);
     if (t && t !== 10 && t !== 7) return y + 1;
   }
@@ -312,103 +312,160 @@ let dragging = false, lastX = 0, lastY = 0, grounded = true, needPick = true;
 let movingNow = false, walkT = 0;
 const ray = new THREE.Raycaster();
 let target = null;
-function solidAt(x, y, z) {
-  const t = blockAt(Math.floor(x), Math.floor(y), Math.floor(z));
-  return t !== 0 && t !== 10 && t !== 7;
-}
-function collides(x, y, z) {
-  const r = 0.3, h = 1.8;
-  for (let bx = Math.floor(x - r); bx <= Math.floor(x + r); bx++)
-    for (let bz = Math.floor(z - r); bz <= Math.floor(z + r); bz++)
-      for (let by = Math.floor(y + 0.1); by <= Math.floor(y + h); by++)
-        if (solidAt(bx, by, bz)) return true;
-  return false;
-}
-function pick() {
-  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = ray.intersectObjects(pickables, false);
-  for (const h of hits) {
-    if (h.distance > 8) break;
-    const k = h.object.userData.keys && h.object.userData.keys[h.instanceId];
-    if (!k) continue;
-    const [x, y, z] = k.split('|').map(Number);
-    return { x, y, z, k };
-  }
-  return null;
-}
-function edit(k, t, fx) {
-  const [x, y, z] = k.split('|').map(Number);
-  if (t === 0 && y > MINY && !blockAt(x, y - 1, z)) setBlock(x, y - 1, z, 2);
-  setBlock(x, y, z, t);
-  if (fx) { burst(x, y, z, t); blip(t === 0 ? 170 : 420, 0.08); }
-  needPick = true;
-}
-function doAction(button) {
-  target = pick();
-  if (!target) return;
-  if (button === 0) edit(target.k, 0, true);
-  if (button === 2) {
-    const nx = target.x, ny = target.y + 1, nz = target.z;
-    if (ny > MINY && ny < MAXY && !collides(nx + 0.5, ny, nz + 0.5)) edit(keyOf(nx, ny, nz), HOT[selected], true);
-  }
-}
-let locked = false;
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('mousedown', e => {
-  e.preventDefault();
-  if (!locked) { canvas.requestPointerLock(); return; }
-  doAction(e.button);
-});
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
-  dragging = false;
-  needPick = true;
-});
-document.addEventListener('mousemove', e => {
-  if (!locked) return;
-  player.yaw -= e.movementX * 0.003;
-  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.003));
-  needPick = true;
-});
-let downX = 0, downY = 0, moved = false;
-canvas.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'mouse' || locked) return;
-  dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; moved = false;
-});
-window.addEventListener('pointerup', e => {
-  if (!dragging) return;
-  dragging = false;
-  if (moved) return;
-  doAction(e.button || 0);
-});
-window.addEventListener('pointermove', e => {
-  if (!dragging || locked) return;
-  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true;
-  player.yaw -= (e.clientX - lastX) * 0.004;
-  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - lastY) * 0.004));
-  lastX = e.clientX; lastY = e.clientY; needPick = true;
-});
-canvas.addEventListener('wheel', e => {
-  e.preventDefault();
-  selected = (selected + (e.deltaY > 0 ? 1 : HOT.length - 1)) % HOT.length;
-  drawHotbar();
-}, { passive: false });
-window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
-  if (e.code.startsWith('Digit')) {
-    const n = Number(e.code.slice(5));
-    if (n >= 1 && n <= HOT.length) { selected = n - 1; drawHotbar(); }
-  }
-  if (e.code === 'KeyV') player.view = player.view === 'first' ? 'third' : 'first';
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-});
-window.addEventListener('keyup', e => { keys[e.code] = false; });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
+/* ================== MOBILE / TOUCH CONTROLS ================== */
+const joyEl = document.getElementById('joy');
+const joyKnob = document.getElementById('joy-knob');
+const camToggle = document.getElementById('camtoggle');
+const mobileHint = document.getElementById('mobile-hint');
+
+// ---- virtual joystick state ----
+const joy = { active: false, x: 0, y: 0 }; // x = right, y = up (y=-1 -> forward)
+let joyPointerId = null;
+function onJoyStart(e) {
+  e.preventDefault();
+  joyPointerId = e.pointerId;
+  setJoy(e.changedTouches && e.changedTouches[0] || e.touches && e.touches[0] || e);
+}
+function onJoyMove(e) {
+  e.preventDefault();
+  if (e.pointerId !== joyPointerId) return;
+  setJoy(e.changedTouches && e.changedTouches[0] || e.touches && e.touches[0] || e);
+}
+function onJoyEnd(e) {
+  e.preventDefault();
+  if (e.pointerId !== joyPointerId) return;
+  joy.active = false; joy.x = joy.y = 0; joyPointerId = null;
+}
+function setJoy(t) {
+  const rc = 26, cx = joyEl.clientWidth / 2, cy = joyEl.clientHeight / 2;
+  const dx = t.clientX - cx, dy = t.clientY - cy;
+  const d = Math.hypot(dx, dy);
+  if (d > rc) {
+    joy.x = dx / d; joy.y = dy / d;
+  } else if (d > 1) {
+    joy.x = dx / d; joy.y = dy / d;
+  } else {
+    joy.x = 0; joy.y = 0;
+  }
+  const k = Math.min(1, d / rc);
+  knobEl.style.transform = `translate(${joy.x * 24 * k}px, ${joy.y * 24 * k}px)`;
+}
+joyEl.addEventListener('touchstart', onJoyStart, { passive: false });
+joyEl.addEventListener('touchmove', onJoyMove, { passive: false });
+joyEl.addEventListener('touchend', onJoyEnd, { passive: false });
+joyEl.addEventListener('touchcancel', onJoyEnd, { passive: false });
+
+// ---- screen (look / tap place / long-press break) ----
+const lastScreenX = { v: 0 }, lastScreenY = { v: 0 };
+let screenActive = false, screenMoved = false, touchPhase = null;
+let longPressed = false, longTimer = null;
+function startLongPress() {
+  clearLongPress();
+  longPressed = false;
+  longTimer = setTimeout(() => { longPressed = true; doBreak(); }, 650);
+}
+function clearLongPress() {
+  if (longTimer) { clearTimeout(longTimer); longTimer = null; }
+  longPressed = false;
+}
+function zoneOf(e) {
+  let el = e.target;
+  while (el) {
+    if (el === joyEl) return 'joy';
+    if (el === hotbar) return 'hotbar';
+    if (el.classList && el.classList.contains('slot')) return 'hotbar';
+    el = el.parentElement;
+  }
+  return 'screen';
+}
+function onTouchStart(e) {
+  e.preventDefault();
+  const t = e.changedTouches && e.changedTouches[0] || e.touches && e.touches[0] || e;
+  if (!t) return;
+  const zone = zoneOf(e);
+  touchPhase = zone;
+  if (zone === 'joy') {
+    onJoyStart(e);
+  } else if (zone === 'hotbar') {
+    selectHotbar(e);
+  } else {
+    screenActive = true; screenMoved = false;
+    lastScreenX.v = t.clientX; lastScreenY.v = t.clientY;
+    startLongPress();
+  }
+}
+function onTouchMove(e) {
+  e.preventDefault();
+  const t = e.changedTouches && e.changedTouches[0] || e.touches && e.touches[0] || e;
+  if (!t) return;
+  const zone = zoneOf(e);
+  if (zone === 'joy') { onJoyMove(e); }
+  else if (zone === 'screen') {
+    if (!screenActive) return;
+    const dx = t.clientX - lastScreenX.v;
+    const dy = t.clientY - lastScreenY.v;
+    if (Math.hypot(dx, dy) > 8) screenMoved = true;
+    player.yaw -= dx * 0.004;
+    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - dy * 0.004));
+    needPick = true;
+    lastScreenX.v = t.clientX; lastScreenY.v = t.clientY;
+    clearLongPress();
+  }
+}
+function onTouchEnd(e) {
+  e.preventDefault();
+  const zone = touchPhase;
+  touchPhase = null;
+  if (zone === 'joy') { onJoyEnd(e); }
+  else if (zone === 'screen') {
+    if (screenActive) {
+      clearLongPress();
+      if (!screenMoved && !longPressed) doPlace();
+      screenActive = false;
+    }
+  }
+}
+function selectHotbar(e) {
+  const t = e.target;
+  let idx = -1;
+  while (t && t !== hotbar) {
+    if (t.classList && t.classList.contains('slot')) {
+      idx = Array.prototype.indexOf.call(hotbar.children, t);
+      break;
+    }
+    t = t.parentElement;
+  }
+  if (idx >= 0) { selected = idx; drawHotbar(); }
+}
+function doPlace() {
+  const t = pick();
+  if (!t) return;
+  const ny = t.y + 1;
+  if (ny > MINY && ny <= MAXAY && !collides(t.x + 0.5, ny, t.z + 0.5)) {
+    edit(keyOf(t.x, ny, t.z), HOT[selected], true);
+  }
+}
+function doBreak() {
+  const t = pick();
+  if (t) edit(t.k, 0, true);
+}
+
+// ---- camera toggle (first / third person) ----
+let camView = 'first';
+function toggleCamView() {
+  camView = camView === 'first' ? 'third' : 'first';
+  player.view = camView;
+  const label = camToggle.querySelector('.cam-label');
+  if (label) label.textContent = camView === 'first' ? '1st' : '3rd';
+  updateCamera();
+}
+camToggle.addEventListener('click', toggleCamView);
+
+/* ================== ORIGINAL CONTROLS (desktop) ================== */
 function move(dt) {
-  const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joy.y;  // joy.y=-1 (up) -> +1 forward
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;  // joy.x=+1 (right) -> +1 right
   movingNow = !!(f || s);
   if (movingNow) walkT += dt * 10;
   let dx = 0, dz = 0;
@@ -480,7 +537,7 @@ function updateCamera() {
     camera.rotation.order = 'YXZ';
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else {
-    const d = 5.5;
+    const d = 5.8;
     camera.position.set(
       player.x + Math.sin(player.yaw) * Math.cos(player.pitch) * d,
       player.y + 1.9 + Math.sin(player.pitch) * d,
